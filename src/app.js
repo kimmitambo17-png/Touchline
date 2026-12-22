@@ -1606,6 +1606,22 @@
     });
     applyDragMode();
 
+    // Stadium view, remembered between visits
+    let stadium = false;
+    try { stadium = localStorage.getItem("touchline.stadium") === "1"; } catch (_) {}
+    const stadiumBtn = $("stadiumBtn");
+    const applyStadium = () => {
+      TL.PitchView3D.setStadium(stadium);
+      stadiumBtn.textContent = stadium ? "Stadium: On" : "Stadium: Off";
+      stadiumBtn.setAttribute("aria-pressed", String(stadium));
+    };
+    stadiumBtn.addEventListener("click", () => {
+      stadium = !stadium;
+      try { localStorage.setItem("touchline.stadium", stadium ? "1" : "0"); } catch (_) {}
+      applyStadium();
+    });
+    applyStadium();
+
     // Full-screen mode: hide the side panels and use the whole display
     const fsBtn = $("fullscreenBtn");
     const workspace = document.querySelector(".workspace");

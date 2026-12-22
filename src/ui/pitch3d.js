@@ -72,9 +72,11 @@ window.Touchline = window.Touchline || {};
 
     // Fit the grass rectangle, with room for goals and marker height.
     let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
-    for (const x of [-HALF_W - 2, HALF_W + 2]) {
-      for (const z of [-HALF_L - 2, HALF_L + 2]) {
-        for (const y of [0, 5]) {
+    // Stadium view zooms out a little so the far stands stay in frame
+    const pad = view.stadium ? 22 : 2;
+    for (const x of [-HALF_W - pad, HALF_W + pad]) {
+      for (const z of [-HALF_L - pad, HALF_L + pad]) {
+        for (const y of [0, view.stadium ? 16 : 5]) {
           const p = raw([x, y, z]);
           minU = Math.min(minU, p.u); maxU = Math.max(maxU, p.u);
           minV = Math.min(minV, p.v); maxV = Math.max(maxV, p.v);
@@ -141,6 +143,138 @@ window.Touchline = window.Touchline || {};
       pts.push(project([cx + Math.cos(a) * radius, h, cz + Math.sin(a) * radius]));
     }
     return pts;
+  }
+
+  // -------------------------------------------------------------------
+  // Stadium, inspired by the renovated Santiago Bernabéu: a steep rounded
+  // bowl, lounge bands, 360° video ring, open roof and steel-louvre shell.
+  // Each slice of the bowl fades when the camera is on its side.
+  // -------------------------------------------------------------------
+  const BOWL_GAP = 5, CORNER = 14;
+
+  // Slices around a rounded rectangle: centre (cx, cz) plus outward normal
+  const BOWL = (() => {
+    const w = HALF_W + BOWL_GAP - CORNER, l = HALF_L + BOWL_GAP - CORNER;
+    const pts = [];
+    const corner = (cx, cz, from) => {
+      for (let i = 0; i <= 8; i++) {
+        const a = from + (i / 8) * (Math.PI / 2);
+        pts.push({ cx, cz, nx: Math.cos(a), nz: Math.sin(a) });
+      }
+    };
+    const side = (x1, z1, x2, z2, nx, nz, steps) => {
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        pts.push({ cx: x1 + (x2 - x1) * t, cz: z1 + (z2 - z1) * t, nx, nz });
+      }
+    };
+    corner(w, l, 0);                 side(w, l, -w, l, 0, 1, 6);
+    corner(-w, l, Math.PI / 2);      side(-w, l, -w, -l, -1, 0, 10);
+    corner(-w, -l, Math.PI);         side(-w, -l, w, -l, 0, -1, 6);
+    corner(w, -l, Math.PI * 1.5);    side(w, -l, w, l, 1, 0, 10);
+    return pts.map((p, i) => ({ a: p, b: pts[(i + 1) % pts.length], i }));
+  })();
+
+  // How much a direction faces the camera (-1 far side, 1 near side)
+  const nearness = (nx, nz) => nx * Math.sin(view.yaw) + nz * Math.cos(view.yaw);
+
+  function drawSlice(ctx, camera, slice, near, alpha) {
+    const { a, b, i } = slice;
+    const at = (p, d, h) => camera([p.cx + p.nx * (CORNER + d), h, p.cz + p.nz * (CORNER + d)]);
+    const mix = (t) => ({
+      cx: a.cx + (b.cx - a.cx) * t, cz: a.cz + (b.cz - a.cz) * t,
+      nx: a.nx + (b.nx - a.nx) * t, nz: a.nz + (b.nz - a.nz) * t
+    });
+    const quad = (d1, h1, d2, h2, fill, stroke) =>
+      poly(ctx, [at(a, d1, h1), at(b, d1, h1), at(b, d2, h2), at(a, d2, h2)], fill, stroke || fill, 0.6);
+    const rim = (d, h, color, width) => line(ctx, at(a, d, h), at(b, d, h), color, width);
+
+    // A seating tier: blue rake, rows of spectators and a stairway aisle
+    const tier = (d1, h1, d2, h2, rows) => {
+      quad(d1, h1, d2, h2, i % 2 ? "#17366b" : "#1b3d78");
+      for (let r = 0; r < rows; r++) {
+        const t = (r + 0.5) / rows;
+        const d = d1 + (d2 - d1) * t, h = h1 + (h2 - h1) * t + 0.3;
+        for (let k = 0; k < 4; k++) {
+          const p = at(mix((k + 0.5) / 4.4), d, h);
+          const n = (i * 7 + r * 5 + k * 3) % 11;
+          ctx.fillStyle = n < 5 ? "#f8fafc" : n < 7 ? "#c7a7ff" : n < 8 ? "#facc15" : "#60a5fa";
+          ctx.fillRect(p.x - 1.3, p.y - 1.3, 2.6, 2.6);
+        }
+      }
+      if (i % 3 === 0) line(ctx, at(a, d1, h1), at(a, d2, h2), "rgba(226,232,240,0.55)", 1.6);
+      rim(d1, h1, "rgba(226,232,240,0.5)", 1);
+    };
+
+    // Balcony front with a row of lit windows
+    const lounge = (d, h1, h2, glass) => {
+      quad(d, h1, d, h2, "#e5e7eb");
+      poly(ctx, [
+        at(mix(0.08), d, h1 + 0.4), at(mix(0.92), d, h1 + 0.4),
+        at(mix(0.92), d, h2 - 0.4), at(mix(0.08), d, h2 - 0.4)
+      ], glass);
+    };
+
+    ctx.globalAlpha = alpha;
+
+    // Bowl, pitch side first is safe because the tiers step up and outwards
+    quad(0, 0, 0, 1.4, i % 4 < 2 ? "#f8fafc" : "#1e40af");   // pitch-side boards
+    quad(0, 1.4, 1, 1.6, "#0f172a");
+    tier(1, 1.6, 9, 7, 4);
+    lounge(9, 7, 9, "#fbbf24");
+    tier(9, 9, 16, 15.5, 4);
+    lounge(16, 15.5, 17.5, "#7dd3fc");
+    tier(16, 17.5, 24, 27, 5);
+    lounge(24, 27, 30, "#fde68a");
+
+    // 360° video ring
+    quad(23, 30.5, 23, 33.5, "#020617");
+    const glow = ["#38bdf8", "#f8fafc", "#a78bfa"][Math.floor(i / 4) % 3];
+    poly(ctx, [
+      at(mix(0.05), 23, 31.3), at(mix(0.95), 23, 31.3),
+      at(mix(0.95), 23, 32.7), at(mix(0.05), 23, 32.7)
+    ], glow);
+
+    // Roof ring around the open centre, with trusses and floodlights
+    quad(15, 37, 29, 36, "rgba(203,213,225,0.55)", "rgba(148,163,184,0.35)");
+    if (i % 3 === 0) {
+      line(ctx, at(a, 15, 37), at(a, 29, 36), "#f1f5f9", 1.6);
+      line(ctx, at(a, 24, 30), at(a, 29, 36), "#94a3b8", 1.2);
+    }
+    rim(15, 37, "#f8fafc", 2);
+    const lamp = at(mix(0.5), 15, 36.4);
+    ctx.fillStyle = "rgba(255,251,235,0.25)";
+    ctx.beginPath(); ctx.arc(lamp.x, lamp.y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fffbeb";
+    ctx.fillRect(lamp.x - 1.5, lamp.y - 1.5, 3, 3);
+
+    // Outer shell: curved stainless-steel louvres with ventilation gaps
+    if (near) {
+      ctx.globalAlpha = Math.max(alpha, 0.16);
+      const SLATS = 11;
+      for (let s = 0; s < SLATS; s++) {
+        const h = 1 + s * 3.3;
+        const bulge = 28 + Math.sin((s / (SLATS - 1)) * Math.PI) * 4.5 + Math.sin(i * 0.22 + s * 0.45) * 0.9;
+        quad(bulge, h, bulge + 0.6, h + 1.5, s % 2 ? "rgba(203,213,225,0.55)" : "rgba(241,245,249,0.6)");
+      }
+    }
+  }
+
+  // near = false draws the slices behind the pitch, true the faded ones in front
+  function drawStadium(ctx, camera, near) {
+    if (!view.stadium) return;
+    ctx.save();
+    BOWL
+      .map(slice => {
+        const { a, b } = slice;
+        const d = nearness((a.nx + b.nx) / 2, (a.nz + b.nz) / 2);
+        const mid = camera([(a.cx + b.cx) / 2 + (a.nx + b.nx) * 15, 10, (a.cz + b.cz) / 2 + (a.nz + b.nz) * 15]);
+        return { slice, d, z: mid.z };
+      })
+      .filter(s => (s.d > 0) === near)
+      .sort((p, q) => q.z - p.z)   // farthest first
+      .forEach(s => drawSlice(ctx, camera, s.slice, near, clamp(1 - (s.d + 0.2) * 1.6, 0.07, 1)));
+    ctx.restore();
   }
 
   function drawBackground(ctx, W, H) {
@@ -431,10 +565,12 @@ window.Touchline = window.Touchline || {};
 
     drawBackground(ctx, W, H);
     const camera = makeCamera(W, H);
+    drawStadium(ctx, camera, false);
     drawPitch(ctx, camera, W, H);
     drawLinks(ctx, camera, data);
     const players = collectPlayers(camera, data);
     for (const entry of players) drawPlayer(ctx, camera, entry, data);
+    drawStadium(ctx, camera, true);
 
   }
 
@@ -551,6 +687,7 @@ window.Touchline = window.Touchline || {};
   }
 
   function setInvertDrag(on) { view.invertDrag = !!on; }
+  function setStadium(on) { view.stadium = !!on; scheduleDraw(); }
 
-  TL.PitchView3D = { init, render, resetView, setInvertDrag, getHits: () => view.hits.map(hit => ({ ...hit })) };
+  TL.PitchView3D = { init, render, resetView, setInvertDrag, setStadium, getHits: () => view.hits.map(hit => ({ ...hit })) };
 })();

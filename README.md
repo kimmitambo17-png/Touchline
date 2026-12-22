@@ -5,7 +5,7 @@ A football tactical board and gameplan studio that runs in your browser, inspire
 ## Features
 
 - **2D board** with drag-and-drop players.
-- **3D view** of both teams. Drag to rotate, with a choice of normal or inverted drag.
+- **3D view** of both teams. Drag to rotate, with a choice of normal or inverted drag. Turn on **Stadium** for a Bernabéu-inspired bowl around the pitch that fades where it is in the way.
 - **47 formations**, including Back 3, Back 4, Back 5 and eFootball / Meta shapes.
 - **Formation Lab:** click **Create**, type a shape such as `3-1-4-2`, adjust width, line spread and block height, then apply it.
 - **Separate phase shapes:** set In Possession and Out of Possession positions by hand, or keep the automatic ones.

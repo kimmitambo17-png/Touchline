@@ -2569,3 +2569,4 @@ body:has(.workspace.focus-mode) .topbar,
 .workspace.focus-mode .metrics-strip { display: none; }
 
 .pitch3d-reset.pitch3d-invert { right: 110px; }
+.pitch3d-reset.pitch3d-stadium { right: 225px; }
