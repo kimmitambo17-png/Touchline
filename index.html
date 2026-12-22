@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TOUCHLINE — Tactical Analysis & Gameplan Studio</title>
+  <meta name="description" content="Football Manager & eFootball-inspired 2D/3D tactical board, custom formation builder, and live gameplan analyzer." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Tactical Command Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" title="Touchline Tactical Studio">
+          <svg class="brand-icon" viewBox="0 0 28 28" fill="none">
+            <rect x="2" y="2" width="24" height="24" rx="5" fill="#13221a" stroke="#22c55e" stroke-width="1.8"/>
+            <line x1="14" y1="2" x2="14" y2="26" stroke="#22c55e" stroke-opacity="0.45" stroke-width="1.2"/>
+            <circle cx="14" cy="14" r="4.2" stroke="#22c55e" stroke-opacity="0.65" stroke-width="1.2"/>
+            <circle cx="8" cy="9" r="2.2" fill="#38bdf8"/>
+            <circle cx="20" cy="19" r="2.2" fill="#f59e0b"/>
+            <path d="M9.6 10.6L18.4 17.4" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="2 2"/>
+          </svg>
+          <div class="brand-text">
+            <span class="brand-name">TOUCHLINE</span>
+            <span class="brand-sub">TACTICAL STUDIO</span>
+          </div>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <!-- Tactic Title -->
+        <div class="tactic-title-wrap">
+          <input id="tacticNameInput" class="tactic-name-input" type="text" value="High-Press 4-3-3" maxlength="38" title="Click to rename current tactic" />
+          <span id="detectedFormationBadge" class="badge badge-formation" title="Auto-detected formation shape">4-3-3 DM</span>
+        </div>
+
+        <!-- Formation Picker (28 Formations grouped) -->
+        <div class="control-group">
+          <label class="micro-label" for="formationSelect">FORMATION</label>
+          <select id="formationSelect" class="fm-select"></select>
+        </div>
+
+        <!-- Style Preset Picker -->
+        <div class="control-group">
+          <label class="micro-label" for="styleSelect">STYLE</label>
+          <select id="styleSelect" class="fm-select"></select>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="undo-redo-group">
+          <button id="undoBtn" class="icon-btn" title="Undo (Ctrl+Z)" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+          </button>
+          <button id="redoBtn" class="icon-btn" title="Redo (Ctrl+Y)" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+          </button>
+        </div>
+
+        <button id="snapshotBtn" class="btn btn-ghost" title="Save snapshot to compare your next edits on the radar chart">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>Compare</span>
+        </button>
+
+        <button id="libraryBtn" class="btn btn-ghost" title="Open saved tactics library">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Gameplans</span>
+          <span id="savedCountPill" class="pill-count">3</span>
+        </button>
+
+        <button id="exportBtn" class="btn btn-ghost" title="Export or copy tactical briefing">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export</span>
+        </button>
+
+        <button id="saveBtn" class="btn btn-primary" title="Save tactic to Gameplans (Ctrl+S)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span>Save</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column FM Workspace -->
+    <main class="workspace">
+      <!-- LEFT SIDEBAR: Team Instructions -->
+      <aside class="panel panel-left">
+        <div class="panel-header">
+          <span class="panel-title">TEAM INSTRUCTIONS</span>
+          <button id="resetInstructionsBtn" class="text-link-btn" title="Reset instructions to current style defaults">Reset</button>
+        </div>
+
+        <!-- Mentality Selector -->
+        <div class="mentality-box">
+          <div class="mentality-top">
+            <span class="micro-label">TEAM MENTALITY</span>
+            <span id="mentalityLabel" class="mentality-value">POSITIVE</span>
+          </div>
+          <div id="mentalityBar" class="mentality-segments" role="radiogroup" aria-label="Team Mentality"></div>
+          <div id="mentalityHint" class="mentality-hint">Encourages forward runs, higher risk passes, and proactive pressing.</div>
+        </div>
+
+        <!-- Phase Tabs -->
+        <div class="phase-tabs">
+          <button class="phase-tab active" data-phase="inPoss">In Possession</button>
+          <button class="phase-tab" data-phase="transition">Transition</button>
+          <button class="phase-tab" data-phase="outPoss">Out of Poss.</button>
+        </div>
+
+        <div id="instructionsContainer" class="instructions-scroll"></div>
+      </aside>
+
+      <!-- CENTER STAGE: Interactive 2D/3D Tactical Pitch -->
+      <section class="stage">
+        <!-- Row 1: Shape Phase, 2D/3D Switch & Overlays -->
+        <div class="pitch-toolbar">
+          <div class="toolbar-left-group">
+            <!-- 2D / 3D View Switcher -->
+            <div class="view-mode-toggle" role="group" aria-label="Pitch camera mode">
+              <button id="view2dBtn" class="view-btn active" data-view="2d" title="Classic top-down 2D tactical board">2D</button>
+              <button id="view3dBtn" class="view-btn" data-view="3d" title="3D stadium perspective with standing players & depth">3D</button>
+            </div>
+
+            <!-- In/Out of Possession Shape Toggle -->
+            <div class="shape-toggle" role="group" aria-label="Pitch shape phase">
+              <button class="shape-btn active" data-shape="base" title="Base formation sheet">Base</button>
+              <button class="shape-btn" data-shape="attack" title="Where players shift when In Possession based on Role & Duty">In Poss.</button>
+              <button class="shape-btn" data-shape="defend" title="Where players drop when Out of Possession">Out Poss.</button>
+            </div>
+          </div>
+
+          <div class="overlay-toggles">
+            <button id="toggleHeatmapBtn" class="chip-toggle active" title="Show spatial zone control & exposed vulnerability areas">
+              <span class="dot dot-emerald"></span>Zones
+            </button>
+            <button id="toggleLinksBtn" class="chip-toggle active" title="Show passing lanes and build-up structure">
+              <span class="dot dot-cyan"></span>Links
+            </button>
+            <button id="toggleArrowsBtn" class="chip-toggle active" title="Show role movement arrows from base shape">
+              <span class="dot dot-amber"></span>Runs
+            </button>
+            <button id="toggleOppGhostBtn" class="chip-toggle" title="Overlay opponent formation ghost markers for matchup reading">
+              <span class="dot dot-red"></span>Opp.
+            </button>
+            <button id="toggleDrawBtn" class="chip-toggle" title="Sketch custom tactical arrows directly on the pitch">
+              <span class="dot dot-white"></span>Sketch
+            </button>
+            <button id="clearDrawBtn" class="chip-toggle hidden" title="Clear all sketched arrows">Clear</button>
+          </div>
+        </div>
+
+        <!-- Row 2: Custom Formation Builder (eFootball Freedom!) -->
+        <div class="builder-bar">
+          <div class="builder-input-wrap">
+            <span class="builder-tag">CUSTOM</span>
+            <input id="customFormationInput" class="builder-input" type="text" placeholder="Type any shape: 4-2-1-3, 3-2-3-2, 2-3-5..." maxlength="20" aria-label="Custom formation shape" />
+            <button id="buildFormationBtn" class="builder-btn" title="Generate & visualize this formation immediately">Build</button>
+          </div>
+
+          <div class="builder-quick-actions">
+            <button id="symmetryToggleBtn" class="chip-toggle" title="eFootball Mirror Lock: dragging a player moves their opposite-side partner automatically">
+              <span class="sym-icon">⇄</span> Sym Lock
+            </button>
+            <button id="mirrorFlipBtn" class="chip-toggle" title="Flip the entire formation left-to-right">
+              Flip L/R
+            </button>
+            <button id="customPresetsBtn" class="chip-toggle" title="Show quick example formations to try">
+              Ideas
+            </button>
+          </div>
+        </div>
+        <div id="builderFeedback" class="builder-feedback hidden"></div>
+
+        <!-- 3D Camera Controls Bar (shown in 3D mode) -->
+        <div id="camera3dBar" class="camera-3d-bar hidden">
+          <div class="cam-presets">
+            <span class="micro-label">CAMERA</span>
+            <button class="cam-btn active" data-cam="tactical">Tactical</button>
+            <button class="cam-btn" data-cam="broadcast">Broadcast</button>
+            <button class="cam-btn" data-cam="iso">Isometric</button>
+            <button class="cam-btn" data-cam="low">Touchline</button>
+          </div>
+          <div class="cam-sliders">
+            <label class="cam-slider-wrap">
+              <span>Tilt</span>
+              <input id="camTiltSlider" class="fm-range cam-range" type="range" min="18" max="68" value="48" />
+            </label>
+            <label class="cam-slider-wrap">
+              <span>Angle</span>
+              <input id="camYawSlider" class="fm-range cam-range" type="range" min="-42" max="42" value="0" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Pitch Wrapper with 3D Viewport -->
+        <div class="pitch-container">
+          <div id="pitchViewport" class="pitch-viewport">
+            <div id="pitchStage" class="pitch">
+              <!-- 3D Extruded Stadium Slab / Bevel Edges -->
+              <div class="pitch-3d-edge pitch-edge-bottom"></div>
+              <div class="pitch-3d-edge pitch-edge-left"></div>
+              <div class="pitch-3d-edge pitch-edge-right"></div>
+              <!-- 3D Standing Goal Frames -->
+              <div class="goal-3d goal-3d-top"></div>
+              <div class="goal-3d goal-3d-bottom"></div>
+
+              <!-- Grass Stripes & Markings SVG -->
+              <svg id="pitchSvg" class="pitch-svg" viewBox="0 0 680 960" preserveAspectRatio="none">
+                <defs>
+                  <pattern id="grassStripes" width="680" height="96" patternUnits="userSpaceOnUse">
+                    <rect x="0" y="0" width="680" height="48" fill="#175231" />
+                    <rect x="0" y="48" width="680" height="48" fill="#14492b" />
+                  </pattern>
+                  <radialGradient id="pitchVignette" cx="50%" cy="50%" r="68%">
+                    <stop offset="0%" stop-color="#22c55e" stop-opacity="0.06" />
+                    <stop offset="100%" stop-color="#05130b" stop-opacity="0.45" />
+                  </radialGradient>
+                  <marker id="arrowHeadMove" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+                    <polygon points="0 0, 7 3.5, 0 7" fill="#f59e0b" fill-opacity="0.9" />
+                  </marker>
+                  <marker id="arrowHeadSketch" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                    <polygon points="0 0, 8 4, 0 8" fill="#fde047" />
+                  </marker>
+                  <marker id="arrowHeadSketchPress" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                    <polygon points="0 0, 8 4, 0 8" fill="#f87171" />
+                  </marker>
+                </defs>
+
+                <!-- Turf -->
+                <rect x="0" y="0" width="680" height="960" fill="url(#grassStripes)" />
+                <rect x="0" y="0" width="680" height="960" fill="url(#pitchVignette)" />
+
+                <!-- Pitch Lines -->
+                <g stroke="rgba(255,255,255,0.44)" stroke-width="2.2" fill="none">
+                  <rect x="30" y="30" width="620" height="900" rx="2" />
+                  <line x1="30" y1="480" x2="650" y2="480" />
+                  <circle cx="340" cy="480" r="82" />
+                  <circle cx="340" cy="480" r="4" fill="rgba(255,255,255,0.68)" />
+                  <rect x="150" y="30" width="380" height="148" />
+                  <rect x="242" y="30" width="196" height="52" />
+                  <circle cx="340" cy="130" r="3.5" fill="rgba(255,255,255,0.68)" />
+                  <path d="M276 178 A78 78 0 0 0 404 178" />
+                  <rect x="296" y="14" width="88" height="16" stroke="rgba(255,255,255,0.52)" fill="rgba(255,255,255,0.06)" />
+                  <rect x="150" y="782" width="380" height="148" />
+                  <rect x="242" y="878" width="196" height="52" />
+                  <circle cx="340" cy="830" r="3.5" fill="rgba(255,255,255,0.68)" />
+                  <path d="M276 782 A78 78 0 0 1 404 782" />
+                  <rect x="296" y="930" width="88" height="16" stroke="rgba(255,255,255,0.52)" fill="rgba(255,255,255,0.06)" />
+                  <path d="M30 46 A16 16 0 0 0 46 30" />
+                  <path d="M634 30 A16 16 0 0 0 650 46" />
+                  <path d="M30 914 A16 16 0 0 1 46 930" />
+                  <path d="M634 930 A16 16 0 0 1 650 914" />
+                </g>
+
+                <g id="zoneOverlayLayer"></g>
+                <g id="tacticalLinesLayer"></g>
+                <g id="linksLayer"></g>
+                <g id="arrowsLayer"></g>
+                <g id="sketchLayer"></g>
+              </svg>
+
+              <div class="pitch-axis-label pitch-axis-top">ATTACKING DIRECTION ▲</div>
+              <div id="sketchModeBanner" class="sketch-banner hidden">
+                SKETCH MODE: Drag across the pitch to draw runs · Hold Shift for red pressing arrow
+              </div>
+
+              <div id="oppGhostLayer" class="opp-ghost-layer"></div>
+              <div id="playersLayer" class="players-layer"></div>
+            </div>
+          </div>
+
+          <!-- Compact Live Pitch Metrics Strip -->
+          <div class="metrics-strip">
+            <div class="metric-chip" title="Detected shape behind the ball during attack">
+              <span class="metric-label">BUILD-UP</span>
+              <span id="metricBuildup" class="metric-val val-cyan">3+2</span>
+            </div>
+            <div class="metric-chip" title="Players defending behind the ball in transition">
+              <span class="metric-label">REST DEF</span>
+              <span id="metricRestDef" class="metric-val">4</span>
+            </div>
+            <div class="metric-chip" title="Horizontal spread of outfield players">
+              <span class="metric-label">WIDTH</span>
+              <span id="metricWidth" class="metric-val">68%</span>
+            </div>
+            <div class="metric-chip" title="Vertical tightness between defensive line and attack">
+              <span class="metric-label">COMPACT</span>
+              <span id="metricCompact" class="metric-val">72%</span>
+            </div>
+            <div class="metric-chip" title="Attacking players routinely arriving in the opponent's box">
+              <span class="metric-label">BOX PRES</span>
+              <span id="metricBox" class="metric-val">3.5</span>
+            </div>
+            <div class="metric-chip" title="Vulnerability of space behind the back line">
+              <span class="metric-label">LINE RISK</span>
+              <span id="metricLineRisk" class="metric-val">MED</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected Player Role, Position Slot & Instructions Dock -->
+        <div id="playerInspector" class="player-inspector"></div>
+      </section>
+
+      <!-- RIGHT SIDEBAR: Live Tactical Analyst, Matchups & Gameplans -->
+      <aside class="panel panel-right">
+        <div class="analyst-tabs">
+          <button class="analyst-tab active" data-tab="report">Report</button>
+          <button class="analyst-tab" data-tab="matchup">Vs Opp.</button>
+          <button class="analyst-tab" data-tab="gameplans">Plans</button>
+        </div>
+
+        <!-- REPORT TAB -->
+        <div id="tabReport" class="analyst-content active">
+          <div class="overall-card">
+            <div class="overall-ring-wrap">
+              <svg class="overall-ring" viewBox="0 0 80 80">
+                <circle class="ring-bg" cx="40" cy="40" r="33" />
+                <circle id="overallRingProgress" class="ring-fg" cx="40" cy="40" r="33" stroke-dasharray="207.3" stroke-dashoffset="35" />
+              </svg>
+              <div class="overall-score-text">
+                <span id="overallScore">82</span>
+                <span class="overall-sub">OVR</span>
+              </div>
+            </div>
+            <div class="overall-meta">
+              <div class="archetype-label">TACTICAL IDENTITY</div>
+              <div id="tacticalArchetype" class="archetype-title">High-Octane Vertical Press</div>
+              <div id="deltaSummary" class="delta-row">
+                <span class="star-rating" id="starRating">★★★★☆</span>
+                <span id="balanceTag" class="badge badge-good">BALANCED</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card radar-card">
+            <div class="card-header-row">
+              <span class="micro-label">TACTICAL PROFILE</span>
+              <span id="compareLegend" class="compare-legend hidden">
+                <span class="legend-dot curr"></span>Now
+                <span class="legend-dot snap"></span>Snapshot
+              </span>
+            </div>
+            <div class="radar-wrap">
+              <svg id="radarChart" viewBox="0 0 280 220"></svg>
+            </div>
+            <div id="pillarBars" class="pillar-bars"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <span class="micro-label text-emerald">STRENGTHS</span>
+              <span id="strengthCount" class="count-badge emerald">0</span>
+            </div>
+            <div id="strengthsList" class="insight-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <span class="micro-label text-red">WEAKNESSES & RISKS</span>
+              <span id="weaknessCount" class="count-badge red">0</span>
+            </div>
+            <div id="weaknessesList" class="insight-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <span class="micro-label text-cyan">ASSISTANT MANAGER ADVICE</span>
+              <span id="adviceCount" class="count-badge cyan">0</span>
+            </div>
+            <div id="adviceList" class="advice-list"></div>
+          </div>
+        </div>
+
+        <!-- MATCHUP TAB -->
+        <div id="tabMatchup" class="analyst-content">
+          <div class="card matchup-controls">
+            <div class="control-group full">
+              <label class="micro-label" for="oppFormationSelect">OPPONENT FORMATION</label>
+              <select id="oppFormationSelect" class="fm-select full"></select>
+            </div>
+            <div class="control-group full">
+              <label class="micro-label" for="oppStyleSelect">OPPONENT APPROACH</label>
+              <select id="oppStyleSelect" class="fm-select full"></select>
+            </div>
+            <button id="showGhostFromTabBtn" class="btn btn-secondary full">
+              Toggle Opponent Ghost on Pitch
+            </button>
+          </div>
+          <div id="matchupResults"></div>
+        </div>
+
+        <!-- GAMEPLANS / MATCH STATES TAB -->
+        <div id="tabGameplans" class="analyst-content">
+          <div class="card">
+            <div class="card-header-row">
+              <span class="micro-label text-amber">IN-GAME SITUATION PLANS</span>
+            </div>
+            <p class="helper-copy">Switch instructions instantly during a match when the game state changes. Edit and click Activate Plan to load into the board.</p>
+            <div id="gameStateCards" class="gamestate-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <span class="micro-label">COACH'S MATCH NOTES</span>
+            </div>
+            <textarea id="tacticNotes" class="notes-area" rows="5" placeholder="Record set-piece routines, opponent weaknesses to target, halftime adjustments, or key player pairings..."></textarea>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Impact Delta Toast -->
+    <div id="deltaToast" class="delta-toast hidden"></div>
+
+    <!-- Custom Formation Ideas Popover Modal -->
+    <div id="ideasModal" class="modal-backdrop hidden">
+      <div class="modal-panel modal-sm">
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">Build Any Custom Formation</div>
+            <div class="modal-sub">Type any combination of outfield lines adding up to 10 (e.g. <strong>4-2-1-3</strong> or <strong>2-3-5</strong>). Or tap a quick idea below:</div>
+          </div>
+          <button id="closeIdeasBtn" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="ideasGrid" class="ideas-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Saved Gameplans Library Modal -->
+    <div id="libraryModal" class="modal-backdrop hidden">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">Saved Gameplans & Formations</div>
+            <div class="modal-sub">Load, duplicate, compare, or delete your tactical setups. Saved locally in your browser.</div>
+          </div>
+          <button id="closeLibraryBtn" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="library-actions-row">
+            <button id="newBlankTacticBtn" class="btn btn-secondary">+ New from Current</button>
+            <label class="btn btn-ghost file-btn">
+              Import JSON
+              <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
+            </label>
+          </div>
+          <div id="libraryList" class="library-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div id="exportModal" class="modal-backdrop hidden">
+      <div class="modal-panel modal-sm">
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">Export Tactical Briefing</div>
+            <div class="modal-sub">Share your formation, roles, strengths, and gameplan.</div>
+          </div>
+          <button id="closeExportBtn" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <textarea id="exportPreview" class="notes-area mono" rows="12" readonly></textarea>
+          <div class="export-btns">
+            <button id="copyBriefBtn" class="btn btn-primary">Copy Briefing Text</button>
+            <button id="downloadJsonBtn" class="btn btn-secondary">Download JSON</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="src/data/roles.js"></script>
+  <script src="src/data/formations.js"></script>
+  <script src="src/data/styles.js"></script>
+  <script src="src/engine/analyzer.js"></script>
+  <script src="src/engine/matchup.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
