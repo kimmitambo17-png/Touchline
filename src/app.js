@@ -1590,6 +1590,49 @@
       renderAll(true, "Phase shape reset to automatic");
     });
 
+    // 3D drag direction, remembered between visits
+    let invertDrag = false;
+    try { invertDrag = localStorage.getItem("touchline.invertDrag") === "1"; } catch (_) {}
+    const invertBtn = $("invertDragBtn");
+    const applyDragMode = () => {
+      TL.PitchView3D.setInvertDrag(invertDrag);
+      invertBtn.textContent = invertDrag ? "Drag: Inverted" : "Drag: Normal";
+      invertBtn.setAttribute("aria-pressed", String(invertDrag));
+    };
+    invertBtn.addEventListener("click", () => {
+      invertDrag = !invertDrag;
+      try { localStorage.setItem("touchline.invertDrag", invertDrag ? "1" : "0"); } catch (_) {}
+      applyDragMode();
+    });
+    applyDragMode();
+
+    // Full-screen mode: hide the side panels and use the whole display
+    const fsBtn = $("fullscreenBtn");
+    const workspace = document.querySelector(".workspace");
+    const setFullscreen = (on) => {
+      workspace.classList.toggle("focus-mode", on);
+      fsBtn.classList.toggle("active", on);
+      fsBtn.setAttribute("aria-pressed", String(on));
+      fsBtn.textContent = on ? "✕ Exit full screen" : "⛶ Full screen";
+      // Browser full screen may be unavailable (e.g. inside a preview); the wide layout still works
+      if (on && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else if (!on && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+    };
+    const toggleFullscreen = () => setFullscreen(!workspace.classList.contains("focus-mode"));
+    fsBtn.addEventListener("click", toggleFullscreen);
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && workspace.classList.contains("focus-mode")) setFullscreen(false);
+    });
+    window.addEventListener("keydown", (e) => {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.toLowerCase() === "f") toggleFullscreen();
+      else if (e.key === "Escape" && workspace.classList.contains("focus-mode")) setFullscreen(false);
+    });
+
     // Pitch Shape Mode (Base / In Possession / Out of Possession)
     document.querySelectorAll(".shape-btn").forEach(btn => {
       btn.addEventListener("click", () => {

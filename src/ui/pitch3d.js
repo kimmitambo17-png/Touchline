@@ -505,7 +505,8 @@ window.Touchline = window.Touchline || {};
         const dy = e.clientY - view.dragging.startY;
         if (Math.hypot(dx, dy) > 3) view.dragging.moved = true;
         if (view.dragging.moved) {
-          view.yaw = view.dragging.yaw + dx * 0.008;
+          const dir = view.invertDrag ? 1 : -1;
+          view.yaw = view.dragging.yaw + dir * dx * 0.008;
           view.elevation = clamp(view.dragging.elevation + dy * 0.0035, 0.4, 1.16);
           scheduleDraw();
         }
@@ -549,5 +550,7 @@ window.Touchline = window.Touchline || {};
     scheduleDraw();
   }
 
-  TL.PitchView3D = { init, render, resetView, getHits: () => view.hits.map(hit => ({ ...hit })) };
+  function setInvertDrag(on) { view.invertDrag = !!on; }
+
+  TL.PitchView3D = { init, render, resetView, setInvertDrag, getHits: () => view.hits.map(hit => ({ ...hit })) };
 })();

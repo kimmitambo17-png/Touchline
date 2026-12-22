@@ -2560,3 +2560,12 @@ button, input, select, textarea {
   .pitch { width: 100%; max-width: 440px; height: auto; }
   .pitch3d { width: 100%; max-width: 560px; height: auto; }
 }
+
+/* Full-screen mode */
+.workspace.focus-mode { grid-template-columns: minmax(0, 1fr); }
+.workspace.focus-mode > .panel { display: none; }
+.workspace.focus-mode .pitch3d { width: 100%; max-width: none; height: 100%; }
+body:has(.workspace.focus-mode) .topbar,
+.workspace.focus-mode .metrics-strip { display: none; }
+
+.pitch3d-reset.pitch3d-invert { right: 110px; }
