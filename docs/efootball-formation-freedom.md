@@ -34,13 +34,6 @@ These notes capture why eFootball's Game Plan feels so flexible, and how Touchli
 - **Opponent team on the pitch.** The opponent is shown alongside your XI by default in the 3D model (toggle it with "Opponent"), and its shape responds to the phase you are viewing. The 2D board shows the opponent as a red team overlay.
 - **Easy continuation beyond the Lab.** Once applied, every player can be dragged on the 2D board and given a new role, duty or individual instruction from the inspector.
 
-## Gaps and the next high-leverage step
+## Separate phase shapes
 
-Touchline currently derives its In Possession and Out of Possession positions automatically from roles, duties and team instructions. It does **not** yet store two independent, hand-edited shapes per tactic. That is the natural next step to fully mirror eFootball's Fluid Formation:
-
-1. Store an optional `attack` shape and `defend` shape alongside the base formation.
-2. Let the manager drag players separately while the In Possession / Out of Possession view is selected.
-3. Validate that each phase still has one goalkeeper and ten outfield players.
-4. Carry those phase shapes through analysis, matchup, 3D rendering, save / load and export.
-
-Until then, the Lab's width, spread and block-height sliders plus per-player instructions are the fastest ways to create a genuinely custom shape.
+Choose **In Poss.** or **Out Poss.** on the 2D board and drag players to set that shape by hand. The base shape stays unchanged. Players you have not moved keep their automatic position. **Reset shape** returns the viewed phase to automatic. Hand-set positions are used by analysis, matchup, 3D, undo and saved Gameplans.

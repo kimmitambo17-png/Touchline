@@ -781,7 +781,7 @@
 
   // Smooth Pointer Drag & Drop on Player Nodes
   function bindPlayerInteractions(node, playerId) {
-    let startX = 0, startY = 0, dragging = false, moved = false;
+    let startX = 0, startY = 0, dragging = false, moved = false, phaseDragSaved = false;
 
     node.addEventListener("pointerdown", (e) => {
       if (state.overlays.draw) return;
@@ -793,6 +793,7 @@
       startY = e.clientY;
       dragging = true;
       moved = false;
+      phaseDragSaved = false;
       node.setPointerCapture(e.pointerId);
       node.classList.add("dragging");
 
@@ -817,11 +818,21 @@
       const player = state.players.find(p => p.id === playerId);
       if (!player) return;
       const isGk = player.id === 1;
-      player.x = isGk ? Math.max(38, Math.min(62, px)) : px;
-      player.y = isGk ? Math.max(84, Math.min(95, py)) : Math.min(84, py);
+      const x = isGk ? Math.max(38, Math.min(62, px)) : px;
+      const y = isGk ? Math.max(84, Math.min(95, py)) : Math.min(84, py);
 
-      node.style.left = `${player.x}%`;
-      node.style.top = `${player.y}%`;
+      if (state.shapeMode === "base") {
+        player.x = x;
+        player.y = y;
+      } else {
+        // Editing In Poss. / Out Poss.: leave the base shape alone
+        const key = state.shapeMode === "attack" ? "atk" : "def";
+        if (!phaseDragSaved) { pushHistory(); phaseDragSaved = true; }
+        player[key] = { x, y };
+      }
+
+      node.style.left = `${x}%`;
+      node.style.top = `${y}%`;
     });
 
     node.addEventListener("pointerup", (e) => {
@@ -830,7 +841,10 @@
       node.classList.remove("dragging");
       try { node.releasePointerCapture(e.pointerId); } catch (_) {}
 
-      if (moved) {
+      if (moved && state.shapeMode !== "base") {
+        const label = state.shapeMode === "attack" ? "In Poss." : "Out Poss.";
+        renderAll(true, `${label} position saved`);
+      } else if (moved) {
         const player = state.players.find(p => p.id === playerId);
         if (player) {
           const isGk = player.id === 1;
@@ -843,9 +857,6 @@
               player.duty = TL.ROLES[player.role].duties[0];
             }
           }
-          // Force base view when editing positions manually so feedback matches drop
-          state.shapeMode = "base";
-          document.querySelectorAll(".shape-btn").forEach(b => b.classList.toggle("active", b.dataset.shape === "base"));
           state.styleId = "custom";
           syncSelectors();
           renderAll(true, `Moved #${player.num} → ${player.pos}`);
@@ -1570,10 +1581,20 @@
       });
     });
 
+    // Return the viewed phase to its automatic positions
+    $("resetPhaseBtn").addEventListener("click", () => {
+      const key = state.shapeMode === "attack" ? "atk" : "def";
+      if (!state.players.some(p => p[key])) return;
+      pushHistory();
+      state.players.forEach(p => delete p[key]);
+      renderAll(true, "Phase shape reset to automatic");
+    });
+
     // Pitch Shape Mode (Base / In Possession / Out of Possession)
     document.querySelectorAll(".shape-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         state.shapeMode = btn.dataset.shape;
+        $("resetPhaseBtn").classList.toggle("hidden", state.shapeMode === "base");
         document.querySelectorAll(".shape-btn").forEach(b => b.classList.toggle("active", b === btn));
         const matchup = TL.Matchup.evaluateMatchup(state.lastAnalysis, state.instructions, state.oppFormationId, state.oppStyleId);
         renderPitch(state.lastAnalysis, matchup);

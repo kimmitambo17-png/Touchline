@@ -39,6 +39,7 @@
         <div class="control-group">
           <label class="micro-label" for="formationSelect">FORMATION</label>
           <select id="formationSelect" class="fm-select"></select>
+            <button id="formationLabBtn" type="button" class="btn btn-ghost lab-launch-btn" title="Create your own formation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg><span>Create</span></button>
         </div>
 
         <!-- Style Preset Picker -->
@@ -127,6 +128,7 @@
               <button class="shape-btn" data-shape="attack" title="Where players shift when In Possession based on Role & Duty">In Poss.</button>
               <button class="shape-btn" data-shape="defend" title="Where players drop when Out of Possession">Out Poss.</button>
             </div>
+            <button id="resetPhaseBtn" type="button" class="chip-toggle hidden" title="Go back to automatic positions for this phase">Reset shape</button>
           </div>
 
           <div class="overlay-toggles">
@@ -149,52 +151,24 @@
           </div>
         </div>
 
-        <!-- Row 2: Custom Formation Builder (eFootball Freedom!) -->
-        <div class="builder-bar">
-          <div class="builder-input-wrap">
-            <span class="builder-tag">CUSTOM</span>
-            <input id="customFormationInput" class="builder-input" type="text" placeholder="Type any shape: 4-2-1-3, 3-2-3-2, 2-3-5..." maxlength="20" aria-label="Custom formation shape" />
-            <button id="buildFormationBtn" class="builder-btn" title="Generate & visualize this formation immediately">Build</button>
-          </div>
-
-          <div class="builder-quick-actions">
-            <button id="symmetryToggleBtn" class="chip-toggle" title="eFootball Mirror Lock: dragging a player moves their opposite-side partner automatically">
-              <span class="sym-icon">⇄</span> Sym Lock
-            </button>
-            <button id="mirrorFlipBtn" class="chip-toggle" title="Flip the entire formation left-to-right">
-              Flip L/R
-            </button>
-            <button id="customPresetsBtn" class="chip-toggle" title="Show quick example formations to try">
-              Ideas
-            </button>
-          </div>
-        </div>
-        <div id="builderFeedback" class="builder-feedback hidden"></div>
-
-        <!-- 3D Camera Controls Bar (shown in 3D mode) -->
-        <div id="camera3dBar" class="camera-3d-bar hidden">
-          <div class="cam-presets">
-            <span class="micro-label">CAMERA</span>
-            <button class="cam-btn active" data-cam="tactical">Tactical</button>
-            <button class="cam-btn" data-cam="broadcast">Broadcast</button>
-            <button class="cam-btn" data-cam="iso">Isometric</button>
-            <button class="cam-btn" data-cam="low">Touchline</button>
-          </div>
-          <div class="cam-sliders">
-            <label class="cam-slider-wrap">
-              <span>Tilt</span>
-              <input id="camTiltSlider" class="fm-range cam-range" type="range" min="18" max="68" value="48" />
-            </label>
-            <label class="cam-slider-wrap">
-              <span>Angle</span>
-              <input id="camYawSlider" class="fm-range cam-range" type="range" min="-42" max="42" value="0" />
-            </label>
-          </div>
-        </div>
-
         <!-- Pitch Wrapper with 3D Viewport -->
         <div class="pitch-container">
           <div id="pitchViewport" class="pitch-viewport">
+            <div id="pitch3dStage" class="pitch3d hidden">
+              <canvas id="pitch3dCanvas" aria-label="3D view of both teams"></canvas>
+              <div class="pitch3d-hud">
+                <div class="pitch3d-team">
+                  <span class="pitch3d-dot"></span>
+                  <div><strong>Your XI</strong><span id="team3dOwnMeta"></span></div>
+                </div>
+                <div id="team3dOpp" class="pitch3d-team opp">
+                  <span class="pitch3d-dot"></span>
+                  <div><strong>Opponent</strong><span id="team3dOppMeta"></span></div>
+                </div>
+              </div>
+              <div class="pitch3d-hint">Drag to rotate</div>
+              <button id="reset3dViewBtn" type="button" class="pitch3d-reset">Reset view</button>
+            </div>
             <div id="pitchStage" class="pitch">
               <!-- 3D Extruded Stadium Slab / Bevel Edges -->
               <div class="pitch-3d-edge pitch-edge-bottom"></div>
@@ -452,6 +426,53 @@
       </div>
     </div>
 
+    <!-- Formation Lab -->
+    <div id="formationLabModal" class="modal-backdrop hidden">
+      <div class="modal-panel modal-lab">
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">Formation Lab</div>
+            <div class="modal-sub">Type a shape and watch your XI move.</div>
+          </div>
+          <button id="closeLabBtn" type="button" class="icon-btn" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body lab-body">
+          <div class="lab-controls">
+            <label class="lab-field">
+              <span>Formation</span>
+              <input id="customFormationInput" class="lab-input" type="text" value="4-2-3-1" maxlength="20" autocomplete="off" />
+            </label>
+            <div id="labError" class="lab-error hidden"></div>
+            <div id="labPresetChips" class="lab-chips"></div>
+            <div class="lab-sliders">
+              <label class="lab-slider">
+                <span class="lab-slider-head"><span>Width</span><strong id="labWidthVal"></strong></span>
+                <input id="labWidth" type="range" class="fm-range" min="70" max="130" value="100" />
+              </label>
+              <label class="lab-slider">
+                <span class="lab-slider-head"><span>Line spread</span><strong id="labSpreadVal"></strong></span>
+                <input id="labSpread" type="range" class="fm-range" min="70" max="130" value="100" />
+              </label>
+              <label class="lab-slider">
+                <span class="lab-slider-head"><span>Block height</span><strong id="labShiftVal"></strong></span>
+                <input id="labShift" type="range" class="fm-range" min="-12" max="12" value="0" />
+              </label>
+            </div>
+            <label class="lab-field">
+              <span>Tactic name <em class="lab-optional">optional</em></span>
+              <input id="labTacticName" class="lab-input" type="text" maxlength="40" />
+            </label>
+            <button id="labApplyBtn" type="button" class="btn btn-primary">Apply to pitch</button>
+          </div>
+          <div class="lab-preview-col">
+            <div class="lab-preview-head"><span>Preview</span><strong id="labShapeBadge"></strong></div>
+            <div id="labPreview" class="lab-preview"></div>
+            <div id="labStats" class="lab-stats"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Export Modal -->
     <div id="exportModal" class="modal-backdrop hidden">
       <div class="modal-panel modal-sm">
@@ -475,9 +496,12 @@
 
   <script src="src/data/roles.js"></script>
   <script src="src/data/formations.js"></script>
+  <script src="src/data/formations-extra.js"></script>
   <script src="src/data/styles.js"></script>
   <script src="src/engine/analyzer.js"></script>
   <script src="src/engine/matchup.js"></script>
+  <script src="src/ui/pitch3d.js"></script>
+  <script src="src/ui/formationLab.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

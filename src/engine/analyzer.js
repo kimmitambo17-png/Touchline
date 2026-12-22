@@ -16,6 +16,10 @@ window.Touchline = window.Touchline || {};
    * Compute dynamic coordinates for a player in "base", "attack" (in poss), or "defend" (out of poss).
    */
   function getEffectivePosition(player, inst, mode) {
+    // A hand-placed phase position beats the automatic one.
+    const own = mode === "attack" ? player.atk : mode === "defend" ? player.def : null;
+    if (own) return { x: own.x, y: own.y };
+
     if (mode === "base") {
       return { x: player.x, y: player.y };
     }
