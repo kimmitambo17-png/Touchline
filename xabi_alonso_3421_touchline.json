@@ -1,0 +1,178 @@
+{
+  "name": "Xabi Alonso 3-4-2-1",
+  "formationId": "3-4-2-1",
+  "customShape": null,
+  "styleId": "control",
+  "players": [
+    {
+      "id": 1,
+      "num": 1,
+      "pos": "GK",
+      "x": 50,
+      "y": 92,
+      "role": "SK",
+      "duty": "def",
+      "pi": [
+        "distributeShort"
+      ]
+    },
+    {
+      "id": 2,
+      "num": 5,
+      "pos": "CB",
+      "x": 28,
+      "y": 79,
+      "role": "BPD",
+      "duty": "def",
+      "pi": [
+        "stayWide",
+        "passShorter"
+      ]
+    },
+    {
+      "id": 3,
+      "num": 4,
+      "pos": "CB",
+      "x": 50,
+      "y": 81,
+      "role": "CD",
+      "duty": "def",
+      "pi": [
+        "holdPosition"
+      ]
+    },
+    {
+      "id": 4,
+      "num": 2,
+      "pos": "CB",
+      "x": 72,
+      "y": 79,
+      "role": "BPD",
+      "duty": "def",
+      "pi": [
+        "stayWide",
+        "passShorter"
+      ]
+    },
+    {
+      "id": 5,
+      "num": 3,
+      "pos": "LWB",
+      "x": 14,
+      "y": 50,
+      "role": "WB",
+      "duty": "att",
+      "pi": [
+        "stayWide",
+        "getFurtherForward"
+      ]
+    },
+    {
+      "id": 6,
+      "num": 6,
+      "pos": "CM",
+      "x": 38,
+      "y": 64,
+      "role": "DLP",
+      "duty": "def",
+      "pi": [
+        "holdPosition",
+        "dictateTempo"
+      ]
+    },
+    {
+      "id": 7,
+      "num": 8,
+      "pos": "CM",
+      "x": 62,
+      "y": 64,
+      "role": "BBM",
+      "duty": "sup",
+      "pi": [
+        "supportBuildUp"
+      ]
+    },
+    {
+      "id": 8,
+      "num": 7,
+      "pos": "RWB",
+      "x": 86,
+      "y": 50,
+      "role": "WB",
+      "duty": "att",
+      "pi": [
+        "stayWide",
+        "getFurtherForward"
+      ]
+    },
+    {
+      "id": 9,
+      "num": 10,
+      "pos": "CAM",
+      "x": 34,
+      "y": 37,
+      "role": "AP",
+      "duty": "att",
+      "pi": [
+        "roamFromPosition",
+        "moveIntoChannels"
+      ]
+    },
+    {
+      "id": 10,
+      "num": 11,
+      "pos": "CAM",
+      "x": 66,
+      "y": 37,
+      "role": "SS",
+      "duty": "att",
+      "pi": [
+        "cutInside",
+        "getIntoBox"
+      ]
+    },
+    {
+      "id": 11,
+      "num": 9,
+      "pos": "ST",
+      "x": 50,
+      "y": 20,
+      "role": "DLF",
+      "duty": "sup",
+      "pi": [
+        "comeShort",
+        "linkPlay"
+      ]
+    }
+  ],
+  "instructions": {
+    "mentality": 4,
+    "width": 4,
+    "directness": 2,
+    "tempo": 3,
+    "playOut": true,
+    "overlapL": false,
+    "overlapR": false,
+    "underlapL": true,
+    "underlapR": true,
+    "workIntoBox": true,
+    "earlyCrosses": false,
+    "shootOnSight": false,
+    "expressive": true,
+    "focusFlanks": false,
+    "focusMiddle": true,
+    "counterPress": true,
+    "regroup": false,
+    "counterAttack": false,
+    "holdShape": false,
+    "gkDist": 1,
+    "engageLine": 4,
+    "defLine": 4,
+    "pressing": 4,
+    "preventGk": true,
+    "stepUp": true,
+    "trapOutside": true,
+    "trapInside": false
+  },
+  "notes": "Xabi Alonso 3-4-2-1: 3-2-5 in possession, 3-4-3 press, 5-4-1 fallback. Short baiting circulation, dual 10s in half-spaces, high wing-backs, immediate counter-press."
+}

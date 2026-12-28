@@ -97,7 +97,7 @@ button, input, select, textarea {
   gap: 12px;
   height: 54px;
   padding: 0 14px;
-  background: linear-gradient(180deg, #131b2a 0%, #0d131f 100%);
+  background: #101622;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   z-index: 30;
@@ -257,7 +257,7 @@ button, input, select, textarea {
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease;
   white-space: nowrap;
 }
 
@@ -267,15 +267,10 @@ button, input, select, textarea {
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+  background: var(--emerald);
   color: #06210f;
   font-weight: 800;
   border-color: rgba(255, 255, 255, 0.15);
-}
-
-.btn-primary:hover {
-  filter: brightness(1.08);
-  transform: translateY(-0.5px);
 }
 
 .btn-secondary {
@@ -682,7 +677,7 @@ button, input, select, textarea {
 
 .shape-btn:hover { color: var(--text-primary); }
 .shape-btn.active {
-  background: linear-gradient(180deg, #1f3328 0%, #15251c 100%);
+  background: #15251c;
   color: var(--emerald);
   box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.35);
 }
@@ -703,15 +698,15 @@ button, input, select, textarea {
   padding: 4px 10px;
   font-size: 11px;
   font-weight: 800;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.14s;
+  transition: all 0.16s ease;
 }
 
 .view-btn:hover { color: var(--text-primary); }
-
 .view-btn.active {
-  background: linear-gradient(180deg, #172b43 0%, #111b2c 100%);
+  background: #172a3f;
   color: var(--cyan);
   box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
 }
@@ -782,6 +777,10 @@ button, input, select, textarea {
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255,255,255,0.06);
   user-select: none;
   touch-action: none;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
+  --pitch-tilt: 0deg;
+  --pitch-yaw: 0deg;
 }
 
 /* =====================================================================
@@ -817,9 +816,9 @@ button, input, select, textarea {
 
 .view-btn:hover { color: var(--text-primary); }
 .view-btn.active {
-  background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
-  color: #f8fafc;
-  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.35);
+  background: #172a3f;
+  color: var(--cyan);
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
 }
 
 .builder-bar {
@@ -993,32 +992,10 @@ button, input, select, textarea {
   border-radius: 12px;
 }
 
-.pitch {
-  position: relative;
-  height: 100%;
-  max-height: 100%;
-  aspect-ratio: 680 / 960;
-  max-width: 100%;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 2px solid #264836;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255,255,255,0.06);
-  user-select: none;
-  touch-action: none;
-  transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
-  --pitch-tilt: 0deg;
-  --pitch-yaw: 0deg;
-}
-
 .pitch-viewport.is-3d .pitch {
   overflow: visible;
   height: 92%;
   transform: rotateX(var(--pitch-tilt)) rotateZ(var(--pitch-yaw)) scale(0.96);
-  box-shadow:
-    0 34px 60px rgba(0, 0, 0, 0.72),
-    0 12px 24px rgba(0, 0, 0, 0.65),
-    0 0 42px rgba(34, 197, 94, 0.14);
 }
 
 .pitch-3d-edge, .goal-3d {
@@ -1689,7 +1666,7 @@ button, input, select, textarea {
   align-items: center;
   gap: 13px;
   padding: 11px 12px;
-  background: linear-gradient(135deg, #162235 0%, #101826 100%);
+  background: #162235;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
 }
@@ -2570,3 +2547,87 @@ body:has(.workspace.focus-mode) .topbar,
 
 .pitch3d-reset.pitch3d-invert { right: 110px; }
 .pitch3d-reset.pitch3d-stadium { right: 225px; }
+
+/* AI Assistant Coach Panel */
+.coach-panel {
+  position: fixed;
+  bottom: 0; right: 0; left: 0;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  z-index: 100;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+}
+.coach-panel.hidden { display: none; }
+.coach-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  gap: 8px;
+}
+.coach-header-left { display: flex; align-items: center; gap: 6px; }
+.coach-close-btn {
+  flex-shrink: 0;
+  width: 28px; height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 1.2rem;
+}
+.coach-close-btn:hover { color: var(--red); }
+.coach-messages {
+  flex: 1;
+  padding: 12px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  min-height: 120px;
+}
+.coach-message { margin-bottom: 10px; max-width: 85%; }
+.coach-message.user { margin-left: auto; text-align: right; }
+.coach-message.avatar { text-align: left; margin-right: auto; }
+.coach-avatar {
+  width: 24px; height: 24px; border-radius: 50%;
+  font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  color: white; flex-shrink: 0; margin-right: 8px;
+}
+.coach-avatar.user { background: var(--cyan); order: -1; }
+.coach-avatar.assistant { background: var(--emerald); }
+.coach-bubble {
+  padding: 8px 12px; border-radius: 12px; position: relative; max-width: 85%; font-size: 13px; line-height: 1.4;
+  word-wrap: break-word; white-space: pre-wrap;
+}
+.coach-bubble.user { background: var(--primary); color: white; margin-left: auto; text-align: right; }
+.coach-bubble.assistant { background: var(--bg-elevated); border: 1px solid var(--border); }
+.coach-input-wrap { padding: 8px 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; background: var(--bg-elevated); }
+.coach-input-wrap input {
+  flex: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: 20px; font-size: 13px; outline: none;
+}
+.coach-input-wrap button {
+  min-width: 64px; padding: 6px 12px; font-size: 13px;
+}
+.coach-cards-container {
+  padding: 8px 12px; background: var(--bg-elevated); border-top: 1px solid var(--border); margin-top: 8px;
+}
+.coach-card {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 6px;
+  display: flex; justify-content: space-between; align-items: flex-start; flex-direction: column; gap: 6px;
+  font-size: 13px; line-height: 1.4; max-width: 900px;
+}
+.coach-card.reason { flex-direction: column; align-items: flex-start; }
+.coach-card.reason p { margin: 0; font-size: 13px; color: var(--text-primary); }
+.coach-card-actions { display: flex; gap: 6px; align-self: flex-end; flex-wrap: wrap; }
+.coach-card-btn { padding: 4px 8px; font-size: 12px; border: none; border-radius: 4px; cursor: pointer; background: var(--primary); color: white; }
+.coach-card-btn:hover { background: var(--cyan); }
+.coach-card-btn.secondary { background: var(--bg-subtle); color: var(--text); }
+.coach-sending { opacity: 0.7; pointer-events: none; }
