@@ -69,6 +69,10 @@
           <span id="savedCountPill" class="pill-count">3</span>
         </button>
 
+        <button id="coachOpenBtn" class="btn btn-ghost" title="AI Assistant Coach">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3l6 6L2 12"/><path d="M2 12l6-6L2 21"/></svg>
+          <span>Coach</span>
+        </button>
         <button id="exportBtn" class="btn btn-ghost" title="Export or copy tactical briefing">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Export</span>
@@ -390,28 +394,32 @@
     <div id="deltaToast" class="delta-toast hidden"></div>
 
     <!-- AI Assistant Coach Panel -->
-    <div id="coachPanel" class="coach-panel hidden">
+    <div id="coachPanel" class="coach-panel" role="dialog" aria-label="AI Assistant Coach" aria-hidden="true">
       <div class="coach-header">
         <div class="coach-header-left">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3l6 6L2 12"/><path d="M2 12l6-6L2 21"/></svg>
           <span>AI Assistant Coach</span>
         </div>
-        <button id="coachCloseBtn" class="coach-close-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        <div class="coach-header-right">
+          <select id="coachProviderSelect" class="coach-provider-select" title="Choose AI provider (Auto switches automatically if one is busy)">
+            <option value="auto">Auto</option>
+            <option value="gemini">Gemini</option>
+            <option value="groq">Groq</option>
+            <option value="nvidia">NVIDIA</option>
+          </select>
+          <button id="coachCloseBtn" class="coach-close-btn" aria-label="Close coach panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
       </div>
       <div class="coach-messages" id="coachMessages">
         <!-- Messages rendered here -->
       </div>
+      <!-- Coach suggestion cards container (appears above input when there are proposals) -->
+      <div id="coachCardsContainer" class="coach-cards-container hidden"></div>
       <div class="coach-input-wrap">
         <input id="coachInput" type="text" placeholder="Ask the coach about tactics..." />
         <button id="coachSendBtn" class="btn btn-primary btn-small">Send</button>
       </div>
     </div>
-
-    <!-- Coach suggestion cards container (appears below input when there are proposals) -->
-    <div id="coachCardsContainer" class="coach-cards-container hidden"></div>
-
-    <!-- Impact Delta Toast -->
-    <div id="deltaToast" class="delta-toast hidden"></div>
 
     <!-- Ideas modal -->
     <div id="ideasModal" class="modal-backdrop hidden">
@@ -523,6 +531,7 @@
   <script src="src/data/roles.js"></script>
   <script src="src/data/formations.js"></script>
   <script src="src/data/formations-extra.js"></script>
+  <script src="src/data/presets.js"></script>
   <script src="src/data/styles.js"></script>
   <script src="src/engine/analyzer.js"></script>
   <script src="src/engine/matchup.js"></script>

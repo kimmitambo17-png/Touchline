@@ -1,0 +1,20 @@
+name = "touchline-coach"
+main = "src/index.js"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Set API keys via `wrangler secret put` (add any combination for automatic fallback)
+# GEMINI_API_KEY = "your-key-here"
+# GROQ_API_KEY = "your-key-here"
+# NVIDIA_API_KEY = "your-key-here"
+# TAVILY_API_KEY = "your-key-here"
+# Optional model overrides:
+# GEMINI_MODEL = "gemini-3.8-flash"
+# GROQ_MODEL = "llama-3.3-70b-versatile"
+# NVIDIA_MODEL = "meta/llama-3.3-70b-instruct"
+
+# Rate limiting config
+RATE_LIMIT_REQUESTS = "60"
+RATE_LIMIT_WINDOW_SECONDS = "60"
+MAX_REQUEST_BYTES = "100000"

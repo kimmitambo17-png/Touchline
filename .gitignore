@@ -2,3 +2,5 @@
 .edge-profile/
 .verify-artifacts/
 .tmp-verify*.mjs
+
+worker/.wrangler/
