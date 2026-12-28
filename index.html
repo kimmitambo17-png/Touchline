@@ -9,7 +9,6 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Top Tactical Command Bar -->
     <header class="topbar">
       <div class="topbar-left">
         <div class="brand" title="Touchline Tactical Studio">
@@ -29,13 +28,13 @@
 
         <div class="divider-v"></div>
 
-        <!-- Tactic Title -->
+        <!-- Tactic name + detected formation badge -->
         <div class="tactic-title-wrap">
           <input id="tacticNameInput" class="tactic-name-input" type="text" value="High-Press 4-3-3" maxlength="38" title="Click to rename current tactic" />
           <span id="detectedFormationBadge" class="badge badge-formation" title="Auto-detected formation shape">4-3-3 DM</span>
         </div>
 
-        <!-- Formation Picker (28 Formations grouped) -->
+        <!-- Formation picker -->
         <div class="control-group">
           <label class="micro-label" for="formationSelect">FORMATION</label>
           <select id="formationSelect" class="fm-select"></select>
@@ -70,6 +69,10 @@
           <span id="savedCountPill" class="pill-count">3</span>
         </button>
 
+        <button id="coachOpenBtn" class="btn btn-ghost" title="AI Assistant Coach">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3l6 6L2 12"/><path d="M2 12l6-6L2 21"/></svg>
+          <span>Coach</span>
+        </button>
         <button id="exportBtn" class="btn btn-ghost" title="Export or copy tactical briefing">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Export</span>
@@ -82,7 +85,7 @@
       </div>
     </header>
 
-    <!-- Main 3-Column FM Workspace -->
+    <!-- Workspace -->
     <main class="workspace">
       <!-- LEFT SIDEBAR: Team Instructions -->
       <aside class="panel panel-left">
@@ -113,7 +116,7 @@
 
       <!-- CENTER STAGE: Interactive 2D/3D Tactical Pitch -->
       <section class="stage">
-        <!-- Row 1: Shape Phase, 2D/3D Switch & Overlays -->
+        <!-- Shape phase, view switch, overlays -->
         <div class="pitch-toolbar">
           <div class="toolbar-left-group">
             <!-- 2D / 3D View Switcher -->
@@ -132,7 +135,7 @@
           </div>
 
           <div class="overlay-toggles">
-            <button id="fullscreenBtn" type="button" class="chip-toggle" aria-pressed="false" title="Full screen (F). Press Esc to exit">⛶ Full screen</button>
+            <button id="fullscreenBtn" type="button" class="chip-toggle" aria-pressed="false" title="Full screen (F). Press Esc to exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>Full screen</button>
             <button id="toggleHeatmapBtn" class="chip-toggle active" title="Show spatial zone control & exposed vulnerability areas">
               <span class="dot dot-emerald"></span>Zones
             </button>
@@ -173,15 +176,15 @@
               <button id="reset3dViewBtn" type="button" class="pitch3d-reset">Reset view</button>
             </div>
             <div id="pitchStage" class="pitch">
-              <!-- 3D Extruded Stadium Slab / Bevel Edges -->
+              <!-- 3D stadium slab -->
               <div class="pitch-3d-edge pitch-edge-bottom"></div>
               <div class="pitch-3d-edge pitch-edge-left"></div>
               <div class="pitch-3d-edge pitch-edge-right"></div>
-              <!-- 3D Standing Goal Frames -->
+              <!-- 3D goal frames -->
               <div class="goal-3d goal-3d-top"></div>
               <div class="goal-3d goal-3d-bottom"></div>
 
-              <!-- Grass Stripes & Markings SVG -->
+              <!-- Grass stripes & pitch markings -->
               <svg id="pitchSvg" class="pitch-svg" viewBox="0 0 680 960" preserveAspectRatio="none">
                 <defs>
                   <pattern id="grassStripes" width="680" height="96" patternUnits="userSpaceOnUse">
@@ -246,7 +249,7 @@
             </div>
           </div>
 
-          <!-- Compact Live Pitch Metrics Strip -->
+          <!-- Live pitch metrics -->
           <div class="metrics-strip">
             <div class="metric-chip" title="Detected shape behind the ball during attack">
               <span class="metric-label">BUILD-UP</span>
@@ -275,7 +278,7 @@
           </div>
         </div>
 
-        <!-- Selected Player Role, Position Slot & Instructions Dock -->
+        <!-- Selected player inspector -->
         <div id="playerInspector" class="player-inspector"></div>
       </section>
 
@@ -390,7 +393,35 @@
     <!-- Impact Delta Toast -->
     <div id="deltaToast" class="delta-toast hidden"></div>
 
-    <!-- Custom Formation Ideas Popover Modal -->
+    <!-- AI Assistant Coach Panel -->
+    <div id="coachPanel" class="coach-panel" role="dialog" aria-label="AI Assistant Coach" aria-hidden="true">
+      <div class="coach-header">
+        <div class="coach-header-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3l6 6L2 12"/><path d="M2 12l6-6L2 21"/></svg>
+          <span>AI Assistant Coach</span>
+        </div>
+        <div class="coach-header-right">
+          <select id="coachProviderSelect" class="coach-provider-select" title="Choose AI provider (Auto switches automatically if one is busy)">
+            <option value="auto">Auto</option>
+            <option value="gemini">Gemini</option>
+            <option value="groq">Groq</option>
+            <option value="nvidia">NVIDIA</option>
+          </select>
+          <button id="coachCloseBtn" class="coach-close-btn" aria-label="Close coach panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+      </div>
+      <div class="coach-messages" id="coachMessages">
+        <!-- Messages rendered here -->
+      </div>
+      <!-- Coach suggestion cards container (appears above input when there are proposals) -->
+      <div id="coachCardsContainer" class="coach-cards-container hidden"></div>
+      <div class="coach-input-wrap">
+        <input id="coachInput" type="text" placeholder="Ask the coach about tactics..." />
+        <button id="coachSendBtn" class="btn btn-primary btn-small">Send</button>
+      </div>
+    </div>
+
+    <!-- Ideas modal -->
     <div id="ideasModal" class="modal-backdrop hidden">
       <div class="modal-panel modal-sm">
         <div class="modal-header">
@@ -398,7 +429,7 @@
             <div class="modal-title">Build Any Custom Formation</div>
             <div class="modal-sub">Type any combination of outfield lines adding up to 10 (e.g. <strong>4-2-1-3</strong> or <strong>2-3-5</strong>). Or tap a quick idea below:</div>
           </div>
-          <button id="closeIdeasBtn" class="icon-btn">✕</button>
+          <button id="closeIdeasBtn" class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
         </div>
         <div class="modal-body">
           <div id="ideasGrid" class="ideas-grid"></div>
@@ -406,7 +437,7 @@
       </div>
     </div>
 
-    <!-- Saved Gameplans Library Modal -->
+    <!-- Gameplans modal -->
     <div id="libraryModal" class="modal-backdrop hidden">
       <div class="modal-panel">
         <div class="modal-header">
@@ -414,7 +445,7 @@
             <div class="modal-title">Saved Gameplans & Formations</div>
             <div class="modal-sub">Load, duplicate, compare, or delete your tactical setups. Saved locally in your browser.</div>
           </div>
-          <button id="closeLibraryBtn" class="icon-btn">✕</button>
+          <button id="closeLibraryBtn" class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
         </div>
         <div class="modal-body">
           <div class="library-actions-row">
@@ -484,7 +515,7 @@
             <div class="modal-title">Export Tactical Briefing</div>
             <div class="modal-sub">Share your formation, roles, strengths, and gameplan.</div>
           </div>
-          <button id="closeExportBtn" class="icon-btn">✕</button>
+          <button id="closeExportBtn" class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
         </div>
         <div class="modal-body">
           <textarea id="exportPreview" class="notes-area mono" rows="12" readonly></textarea>
@@ -500,6 +531,7 @@
   <script src="src/data/roles.js"></script>
   <script src="src/data/formations.js"></script>
   <script src="src/data/formations-extra.js"></script>
+  <script src="src/data/presets.js"></script>
   <script src="src/data/styles.js"></script>
   <script src="src/engine/analyzer.js"></script>
   <script src="src/engine/matchup.js"></script>

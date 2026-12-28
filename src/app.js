@@ -1720,6 +1720,763 @@
     });
   }
 
+  // =====================================================================
+  // AI ASSISTANT COACH
+  // =====================================================================
+  (function () {
+    // Coach state
+    const coachState = {
+      chatHistory: [],
+      lastApplyBatch: []
+    };
+
+    const INSTRUCTION_VALIDATION = {
+      width: { type: "number", min: 1, max: 5 },
+      directness: { type: "number", min: 1, max: 5 },
+      tempo: { type: "number", min: 1, max: 5 },
+      engageLine: { type: "number", min: 0, max: 2 },
+      defLine: { type: "number", min: 1, max: 5 },
+      pressing: { type: "number", min: 1, max: 5 },
+      gkDist: { type: "number", min: 0, max: 4 },
+      mentality: { type: "number", min: 1, max: 7 },
+      playOut: { type: "boolean" },
+      expressive: { type: "boolean" },
+      focusFlanks: { type: "boolean" },
+      focusMiddle: { type: "boolean" },
+      overlapL: { type: "boolean" },
+      overlapR: { type: "boolean" },
+      underlapL: { type: "boolean" },
+      underlapR: { type: "boolean" },
+      workIntoBox: { type: "boolean" },
+      earlyCrosses: { type: "boolean" },
+      shootOnSight: { type: "boolean" },
+      counterPress: { type: "boolean" },
+      regroup: { type: "boolean" },
+      counterAttack: { type: "boolean" },
+      holdShape: { type: "boolean" },
+      preventGk: { type: "boolean" },
+      stepUp: { type: "boolean" },
+      trapOutside: { type: "boolean" },
+      trapInside: { type: "boolean" }
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getValidRolesForPos(pos) {
+      return (window.Touchline && window.Touchline.getRolesForZone) ? window.Touchline.getRolesForZone(pos) : ["AF", "PF", "DLF"];
+    }
+
+    function validateAction(action) {
+      const atype = action.type;
+      try {
+        if (atype === "apply_formation") {
+          if (!TL || !TL.FORMATIONS || !TL.FORMATIONS.some(f => f.id === action.formationId)) {
+            return { valid: false, reason: "Formation not found: " + action.formationId };
+          }
+          return { valid: true };
+
+        } else if (atype === "apply_style") {
+          if (!TL || !TL.TACTICAL_STYLES || !TL.TACTICAL_STYLES[action.styleId]) {
+            return { valid: false, reason: "Style not found: " + action.styleId };
+          }
+          return { valid: true };
+
+        } else if (atype === "apply_role") {
+          if (action.playerId === undefined || isNaN(action.playerId)) {
+            return { valid: false, reason: "playerId must be a valid number." };
+          }
+          const player = state.players.find(p => p.id === action.playerId);
+          if (!player) {
+            return { valid: false, reason: "Player #" + action.playerId + " not found." };
+          }
+          const validRoles = getValidRolesForPos(player.pos);
+          if (!validRoles.includes(action.role)) {
+            return { valid: false, reason: "Role " + action.role + " invalid for " + player.pos + ". Valid: " + validRoles.join(", ") };
+          }
+          return { valid: true };
+
+        } else if (atype === "apply_duty") {
+          if (action.playerId === undefined || isNaN(action.playerId)) {
+            return { valid: false, reason: "playerId must be a valid number." };
+          }
+          const player = state.players.find(p => p.id === action.playerId);
+          if (!player) {
+            return { valid: false, reason: "Player #" + action.playerId + " not found." };
+          }
+          const roleObj = TL && TL.ROLES && TL.ROLES[player.role];
+          if (!roleObj || !roleObj.duties || !roleObj.duties.includes(action.duty)) {
+            const validDuties = roleObj && roleObj.duties ? roleObj.duties : [];
+            return { valid: false, reason: "Duty " + action.duty + " invalid for " + player.role + ". Valid: " + validDuties.join(", ") };
+          }
+          return { valid: true };
+
+        } else if (atype === "apply_instruction") {
+          if (!action.key || !INSTRUCTION_VALIDATION[action.key]) {
+            return { valid: false, reason: "Invalid instruction key: " + action.key };
+          }
+          const rule = INSTRUCTION_VALIDATION[action.key];
+          if (rule.type === "boolean") {
+            if (typeof action.value !== "boolean") {
+              return { valid: false, reason: "Value for " + action.key + " must be true or false." };
+            }
+          } else {
+            if (typeof action.value !== "number" || isNaN(action.value) || action.value < rule.min || action.value > rule.max) {
+              return { valid: false, reason: "Value " + action.value + " out of range for " + action.key + " (" + rule.min + "-" + rule.max + ")" };
+            }
+          }
+          return { valid: true };
+
+        } else {
+          return { valid: false, reason: "Unknown action type: " + atype };
+        }
+      } catch (e) {
+        return { valid: false, reason: "Validation error: " + e.message };
+      }
+    }
+
+    function applyCoachAction(action) {
+      const validation = validateAction(action);
+      if (!validation.valid) {
+        showDeltaToast("Coach action invalid", null, null);
+        addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>" + validation.reason + "</p></div>", true);
+        return false;
+      }
+
+      const atype = action.type;
+      pushHistory();
+
+      try {
+        if (atype === "apply_formation") {
+          const f = TL.getFormationById(action.formationId);
+          if (!f) throw new Error("Formation not found");
+          state.formationId = f.id;
+          state.customShape = null;
+          state.players = deepClone(f.players);
+          state.selectedPlayerId = 6;
+          if (f.defaultStyle && TL.TACTICAL_STYLES[f.defaultStyle]) {
+            state.styleId = f.defaultStyle;
+            state.instructions = deepClone(TL.TACTICAL_STYLES[f.defaultStyle].instructions);
+          }
+          syncSelectors();
+          renderAll(true, "Coach: Loaded " + f.name);
+
+        } else if (atype === "apply_style") {
+          const s = TL.TACTICAL_STYLES[action.styleId];
+          if (!s) throw new Error("Style not found");
+          state.styleId = s.id;
+          state.instructions = deepClone(s.instructions);
+          syncSelectors();
+          renderAll(true, "Coach: Style " + s.name);
+
+        } else if (atype === "apply_role") {
+          const player = state.players.find(p => p.id === action.playerId);
+          if (!player) throw new Error("Player not found");
+          player.role = action.role;
+          const roleObj = TL.ROLES[player.role];
+          if (roleObj && roleObj.duties && !roleObj.duties.includes(player.duty)) {
+            player.duty = roleObj.duties[0];
+          }
+          state.selectedPlayerId = player.id;
+          state.styleId = "custom";
+          syncSelectors();
+          renderAll(true, "Coach: #" + player.num + " role changed");
+
+        } else if (atype === "apply_duty") {
+          const player = state.players.find(p => p.id === action.playerId);
+          if (!player) throw new Error("Player not found");
+          player.duty = action.duty;
+          state.selectedPlayerId = player.id;
+          state.styleId = "custom";
+          syncSelectors();
+          renderAll(true, "Coach: #" + player.num + " duty changed");
+
+        } else if (atype === "apply_instruction") {
+          Object.assign(state.instructions, { [action.key]: action.value });
+          state.styleId = "custom";
+          syncSelectors();
+          renderAll(true, "Coach: " + action.key + " = " + action.value);
+        }
+
+        coachState.lastApplyBatch.push({ type: atype, action, timestamp: Date.now() });
+        if (coachState.lastApplyBatch.length > 10) coachState.lastApplyBatch.shift();
+
+        showDeltaToast("Coach change applied", null, null);
+        return true;
+
+      } catch (e) {
+        showDeltaToast("Failed to apply coach action", null, null);
+        return false;
+      }
+    }
+
+    function coachApplyBatch(actionGroups) {
+      pushHistory();
+
+      const formationActions = actionGroups.apply_formation || [];
+      const styleActions = actionGroups.apply_style || [];
+      const roleActions = actionGroups.apply_role || [];
+      const dutyActions = actionGroups.apply_duty || [];
+      const instructionActions = actionGroups.apply_instruction || [];
+
+      try {
+        formationActions.forEach(action => {
+          const f = TL.getFormationById(action.formationId);
+          if (f) {
+            state.formationId = f.id;
+            state.customShape = null;
+            state.players = deepClone(f.players);
+            state.selectedPlayerId = 6;
+            if (f.defaultStyle && TL.TACTICAL_STYLES[f.defaultStyle]) {
+              state.styleId = f.defaultStyle;
+              state.instructions = deepClone(TL.TACTICAL_STYLES[f.defaultStyle].instructions);
+            }
+          }
+        });
+
+        styleActions.forEach(action => {
+          const s = TL.TACTICAL_STYLES[action.styleId];
+          if (s) {
+            state.styleId = s.id;
+            state.instructions = deepClone(s.instructions);
+          }
+        });
+
+        roleActions.forEach(action => {
+          const player = state.players.find(p => p.id === action.playerId);
+          if (player) {
+            player.role = action.role;
+            const roleObj = TL.ROLES[player.role];
+            if (roleObj && roleObj.duties && !roleObj.duties.includes(player.duty)) {
+              player.duty = roleObj.duties[0];
+            }
+          }
+        });
+
+        dutyActions.forEach(action => {
+          const player = state.players.find(p => p.id === action.playerId);
+          if (player) {
+            const roleObj = TL.ROLES[player.role];
+            if (!roleObj || !roleObj.duties || roleObj.duties.includes(action.duty)) {
+              player.duty = action.duty;
+            }
+          }
+        });
+
+        instructionActions.forEach(action => {
+          Object.assign(state.instructions, { [action.key]: action.value });
+          state.styleId = "custom";
+        });
+
+        syncSelectors();
+        state.selectedPlayerId = 6;
+
+        const allActions = [...formationActions, ...styleActions, ...roleActions, ...dutyActions, ...instructionActions];
+        coachState.lastApplyBatch.push({ type: "batch", actions: allActions, timestamp: Date.now() });
+        if (coachState.lastApplyBatch.length > 10) coachState.lastApplyBatch.shift();
+
+        renderAll(true, "Coach: Applied all changes");
+        showDeltaToast("Coach: Applied all changes", null, null);
+
+      } catch (e) {
+        showDeltaToast("Failed to apply coach batch", null, null);
+      }
+    }
+
+    function undoCoachApply() {
+      if (!coachState.lastApplyBatch.length) {
+        showDeltaToast("No coach changes to undo", null, null);
+        return;
+      }
+
+      const batch = coachState.lastApplyBatch.pop();
+      undo();
+
+      if (batch.type === "batch") {
+        showDeltaToast("Undid coach changes", null, null);
+      } else {
+        showDeltaToast("Undid coach change", null, null);
+      }
+
+      const cardsContainer = $("coachCardsContainer");
+      if (cardsContainer && !cardsContainer.classList.contains("hidden")) {
+        cardsContainer.classList.add("hidden");
+      }
+
+      renderAll(false);
+    }
+
+    function coach_formatTacticState() {
+      return {
+        formationId: state.formationId,
+        styleId: state.styleId,
+        players: state.players.map(p => ({
+          id: p.id,
+          pos: p.pos,
+          role: p.role,
+          duty: p.duty
+        })),
+        instructions: { ...state.instructions },
+        oppFormationId: state.oppFormationId,
+        oppStyleId: state.oppStyleId
+      };
+    }
+
+    function addCoachMessage(role, html, scrollToBottom) {
+      const messagesEl = $("coachMessages");
+      const msgDiv = document.createElement("div");
+      msgDiv.className = "coach-message " + role;
+      msgDiv.innerHTML = html;
+      messagesEl.appendChild(msgDiv);
+      if (scrollToBottom) {
+        messagesEl.scrollTop = messagesEl.scrollHeight - messagesEl.clientHeight;
+      }
+    }
+
+    function coach_mockResponse(question, tacticState) {
+      const actions = [];
+      const lowerQ = question.toLowerCase().trim();
+
+      function pushAction(type, opts) {
+        const action = { type };
+        Object.assign(action, opts || {});
+        const val = validateAction(action);
+        if (val.valid) {
+          actions.push(action);
+        }
+      }
+
+      // Check if a preset exists for this question
+      const preset = window.Touchline.findPresetByName(question);
+      if (preset) {
+        // Apply formation from preset
+        if (tacticState.formationId !== preset.formationId) {
+          pushAction("apply_formation", { formationId: preset.formationId });
+        }
+        // Apply style from preset
+        if (tacticState.styleId !== preset.styleId) {
+          pushAction("apply_style", { styleId: preset.styleId });
+        }
+        // Apply roles from preset (compare against target formation players if changing formation)
+        const targetFormation = TL.getFormationById(preset.formationId);
+        const baselinePlayers = (tacticState.formationId !== preset.formationId && targetFormation)
+          ? targetFormation.players
+          : state.players;
+        preset.players.forEach(p => {
+          const currentPlayer = baselinePlayers.find(pl => pl.id === p.id);
+          if (currentPlayer && (currentPlayer.role !== p.role || currentPlayer.duty !== p.duty)) {
+            if (currentPlayer.role !== p.role) {
+              pushAction("apply_role", { playerId: p.id, role: p.role });
+            }
+            if (currentPlayer.duty !== p.duty) {
+              pushAction("apply_duty", { playerId: p.id, duty: p.duty });
+            }
+          }
+        });
+        // Apply instructions from preset
+        Object.keys(preset.instructions).forEach(key => {
+          if (state.instructions[key] !== preset.instructions[key]) {
+            pushAction("apply_instruction", { key, value: preset.instructions[key] });
+          }
+        });
+
+        // Show sources
+        if (preset.sources && preset.sources.length > 0) {
+          const sourcesHtml = preset.sources.map(s =>
+            "<a href=\"" + s.url + "\" target=\"_blank\" style=\"color:var(--cyan);text-decoration:underline;\">" + (s.title || "Source") + "</a>" +
+            (s.date ? " (" + s.date + ")" : "")
+          ).join(" · ");
+          addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p><strong>" + preset.name + "</strong></p><p style=\"font-size:11px;color:var(--text-secondary);\">Sources: " + sourcesHtml + "</p></div>", true);
+        }
+
+        if (actions.length > 0) {
+          return actions;
+        }
+        // If no actions needed (already matches), still show info
+        if (preset.notes) {
+          addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>" + preset.notes + "</p></div>", true);
+        }
+      }
+
+      if (lowerQ.includes("guardiola") || lowerQ.includes("man city") || lowerQ.includes("2023 treble")) {
+        if (tacticState.formationId !== "3-2-4-1") {
+          pushAction("apply_formation", { formationId: "3-2-4-1" });
+        }
+        if (!tacticState.styleId || !["verticalTiki", "possessionGame"].includes(tacticState.styleId)) {
+          pushAction("apply_style", { styleId: "verticalTiki" });
+        }
+        addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>Suggested: 3-2-4-1 formation with Vertical Tiki-Taka style. Stones steps into midfield as BPD, Haaland as Target Forward.</p></div>", true);
+        return actions.length > 0 ? actions : suggestGeneralTactics(question, tacticState);
+      }
+
+      if (lowerQ.includes("france 2026") || lowerQ.includes("facing france")) {
+        const frPreset = window.Touchline.findPresetByName("france 2026");
+        if (frPreset) {
+          // Set opponent formation/style for matchup analysis
+          if (tacticState.oppFormationId !== "4-2-3-1") {
+            pushAction("apply_instruction", { key: "mentality", value: 4 });
+          }
+          addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p><strong>" + frPreset.name + "</strong></p><p style=\"font-size:11px;color:var(--text-secondary);\">Sources: " + (frPreset.sources || []).map(s => "<a href=\"" + s.url + "\" target=\"_blank\" style=\"color:var(--cyan);text-decoration:underline;\">" + (s.title || "Source") + "</a>").join(" · ") + "</p></div>", true);
+          if (frPreset.notes) {
+            addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>" + frPreset.notes + "</p></div>", true);
+          }
+        } else {
+          pushAction("apply_style", { styleId: "control" });
+          addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>Facing France 2026: Suggest control possession style to neutralize their attack. Weaknesses: counter-attacks through midfield.</p></div>", true);
+        }
+        return actions.length > 0 ? actions : suggestGeneralTactics(question, tacticState);
+      }
+
+      if (lowerQ.includes("wingers") && lowerQ.includes("isolated")) {
+        pushAction("apply_instruction", { key: "width", value: 4 });
+        pushAction("apply_instruction", { key: "focusFlanks", value: true });
+        pushAction("apply_style", { styleId: "wingPlay" });
+        addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>Your wingers are isolated: Suggest wider width (4), focus on flanks, and Wing Play style for better full-back support and crossing.</p></div>", true);
+        return actions.length > 0 ? actions : suggestGeneralTactics(question, tacticState);
+      }
+
+      if (lowerQ.includes("counter") || lowerQ.includes("counter-attack")) {
+        pushAction("apply_style", { styleId: "counter" });
+        pushAction("apply_instruction", { key: "counterPress", value: true });
+        addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>Suggest Fluid Counter-Attack style with counter-press enabled.</p></div>", true);
+        return actions.length > 0 ? actions : suggestGeneralTactics(question, tacticState);
+      }
+
+      if (lowerQ.includes("4-3-3") || lowerQ.includes("4-2-4") || lowerQ.includes("4-1-4-1")) {
+        if (tacticState.formationId !== "4-3-3-dm") {
+          pushAction("apply_formation", { formationId: "4-3-3-dm" });
+        }
+        if (!tacticState.styleId || tacticState.styleId === "custom") {
+          pushAction("apply_style", { styleId: "gegenpress" });
+        }
+        addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>Suggest 4-3-3 DM Wide with Gegenpress - the modern positional play standard with high engagement.</p></div>", true);
+        return actions.length > 0 ? actions : suggestGeneralTactics(question, tacticState);
+      }
+
+      return suggestGeneralTactics(question, tacticState);
+    }
+
+    function suggestGeneralTactics(question, tacticState) {
+      const actions = [];
+      function pushAction(type, opts) {
+        const action = { type };
+        Object.assign(action, opts || {});
+        const val = validateAction(action);
+        if (val.valid) actions.push(action);
+      }
+
+      if (/balance|structure/.test(question)) {
+        pushAction("apply_style", { styleId: "control" });
+      }
+      if (/defend|defensive/.test(question)) {
+        pushAction("apply_style", { styleId: "catenaccio" });
+        pushAction("apply_instruction", { key: "engageLine", value: 0 });
+        pushAction("apply_instruction", { key: "defLine", value: 1 });
+      }
+      if (/possession|control/.test(question)) {
+        pushAction("apply_style", { styleId: "possessionGame" });
+        pushAction("apply_instruction", { key: "width", value: 3 });
+        pushAction("apply_instruction", { key: "playOut", value: true });
+      }
+      if (/press|high/.test(question)) {
+        pushAction("apply_style", { styleId: "gegenpress" });
+        pushAction("apply_instruction", { key: "engageLine", value: 2 });
+        pushAction("apply_instruction", { key: "pressing", value: 5 });
+      }
+      if (/attack|score/.test(question)) {
+        pushAction("apply_style", { styleId: "wingPlay" });
+        pushAction("apply_instruction", { key: "width", value: 5 });
+        pushAction("apply_instruction", { key: "tempo", value: 5 });
+      }
+
+      return actions.length > 0 ? actions : [];
+    }
+
+    const WORKER_URL = "https://touchline-coach.kimmitambo.workers.dev";
+
+    function removeThinkingBubbles() {
+      const messagesEl = $("coachMessages");
+      if (!messagesEl) return;
+      messagesEl.querySelectorAll(".coach-bubble.thinking").forEach(bubble => {
+        const msg = bubble.closest(".coach-message");
+        if (msg) msg.remove();
+      });
+    }
+
+    function isGreeting(text) {
+      return /^(hi|hey|hello|yo|sup|hiya|good\s+(morning|afternoon|evening))(\s+(coach|there|mate|boss))?[!.,?]*$/i.test(text.trim());
+    }
+
+    function coach_sendToCoach(question) {
+      addCoachMessage("user", "<div class=\"coach-bubble user\"><p>" + escapeHtml(question) + "</p></div>", true);
+      addCoachMessage("assistant", "<div class=\"coach-bubble assistant thinking\"><p>Coach is thinking...</p></div>", true);
+
+      const tacticState = coach_formatTacticState();
+      const providerSelect = $("coachProviderSelect");
+      const provider = providerSelect ? providerSelect.value : "auto";
+
+      fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, tacticState, provider })
+      })
+      .then(async res => {
+        if (!res.ok) {
+          const detail = await res.text().catch(() => "");
+          throw new Error("Worker returned HTTP " + res.status + (detail ? ": " + detail.slice(0, 200) : ""));
+        }
+        return res.json();
+      })
+      .then(data => {
+        removeThinkingBubbles();
+
+        const hasMessage = !!(data.message && data.message.trim());
+        if (hasMessage) {
+          const providerTag = data.provider ? "<span class=\"coach-provider-tag\">via " + escapeHtml(data.provider) + "</span>" : "";
+          addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>" + escapeHtml(data.message) + "</p>" + providerTag + "</div>", true);
+        }
+
+        if (data.sources && data.sources.length > 0) {
+          const sourcesHtml = data.sources.map(s =>
+            "<a href=\"" + escapeHtml(s.url) + "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:var(--cyan);text-decoration:underline;\">" + escapeHtml(s.title || "Source") + "</a>" +
+            (s.published_date ? " (" + escapeHtml(s.published_date) + ")" : "")
+          ).join(" · ");
+          addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p style=\"font-size:11px;color:var(--text-secondary);\">Sources: " + sourcesHtml + "</p></div>", true);
+        }
+
+        if (data.actions && data.actions.length > 0) {
+          renderCoachCards(data.actions, question);
+        } else if (!hasMessage) {
+          const mockActions = coach_mockResponse(question, tacticState);
+          if (mockActions.length > 0) {
+            renderCoachCards(mockActions, question);
+          } else if (isGreeting(question)) {
+            addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>Hey! Ready to work on your tactic. Ask me about a team or manager's setup, an opponent matchup, or tweaks like \"wingers isolated\" or \"high press\".</p></div>", true);
+          } else {
+            addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>I'm not sure how to help with that specific request. Try asking about a famous team's tactics, opponent analysis, or common tactical issues like 'wingers isolated'.</p></div>", true);
+          }
+        }
+      })
+      .catch(err => {
+        console.warn("[Touchline Coach] Live worker unavailable, using offline fallback:", err?.message || err);
+        removeThinkingBubbles();
+
+        if (isGreeting(question)) {
+          addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>Hey! I'm running in offline fallback mode right now (the live AI/search worker returned an error — check the Console for details). I can still suggest built-in presets like Guardiola, France 2026, high press, or wingers isolated.</p></div>", true);
+          return;
+        }
+
+        const mockActions = coach_mockResponse(question, tacticState);
+        if (mockActions.length > 0) {
+          renderCoachCards(mockActions, question);
+        } else {
+          addCoachMessage("assistant", "<div class=\"coach-bubble assistant\"><p>Live AI &amp; web search couldn't be reached right now (check Console for the worker error). Redeploy the worker to enable live tactics search, or try built-in topics like \"guardiola\", \"france 2026\", \"high press\", or \"wingers isolated\".</p></div>", true);
+        }
+      });
+    }
+
+    function renderCoachCards(actions, question) {
+      const cardsContainer = $("coachCardsContainer");
+      if (!cardsContainer) return;
+
+      cardsContainer.classList.remove("hidden");
+      cardsContainer.innerHTML = "";
+
+      const actionGroups = {};
+      actions.forEach(action => {
+        const type = action.type;
+        if (!actionGroups[type]) actionGroups[type] = [];
+        actionGroups[type].push(action);
+      });
+
+      if (actionGroups.apply_formation) {
+        actionGroups.apply_formation.forEach(action => {
+          const card = document.createElement("div");
+          card.className = "coach-card reason";
+          card.innerHTML = "<div style=\"flex:1;\"><p style=\"margin:0;font-size:13px;color:var(--text-primary);\">Apply " + action.formationId + " formation</p><p style=\"margin:4px 0 0;font-size:12px;color:var(--text-secondary);\">Change to " + action.formationId.replace(/-/g, " ") + "</p></div><button class=\"coach-card-btn\">Apply</button>";
+          card.querySelector(".coach-card-btn").addEventListener("click", () => {
+            applyCoachAction({ type: "apply_formation", formationId: action.formationId });
+            cardsContainer.classList.add("hidden");
+          });
+          cardsContainer.appendChild(card);
+        });
+      }
+
+      if (actionGroups.apply_style) {
+        actionGroups.apply_style.forEach(action => {
+          const card = document.createElement("div");
+          card.className = "coach-card reason";
+          card.innerHTML = "<div style=\"flex:1;\"><p style=\"margin:0;font-size:13px;color:var(--text-primary);\">Apply " + action.styleId + " style</p><p style=\"margin:4px 0 0;font-size:12px;color:var(--text-secondary);\">" + (TL.TACTICAL_STYLES[action.styleId]?.name || action.styleId) + "</p></div><button class=\"coach-card-btn\">Apply</button>";
+          card.querySelector(".coach-card-btn").addEventListener("click", () => {
+            applyCoachAction({ type: "apply_style", styleId: action.styleId });
+            cardsContainer.classList.add("hidden");
+          });
+          cardsContainer.appendChild(card);
+        });
+      }
+
+      if (actionGroups.apply_role) {
+        actionGroups.apply_role.forEach(action => {
+          const player = state.players.find(p => p.id === action.playerId);
+          const card = document.createElement("div");
+          card.className = "coach-card reason";
+          card.innerHTML = "<div style=\"flex:1;\"><p style=\"margin:0;font-size:13px;color:var(--text-primary);\">Change #" + action.playerId + " role to " + action.role + "</p><p style=\"margin:4px 0 0;font-size:12px;color:var(--text-secondary);\">" + (player ? player.pos : "?") + " position</p></div><button class=\"coach-card-btn\">Apply</button>";
+          card.querySelector(".coach-card-btn").addEventListener("click", () => {
+            applyCoachAction({ type: "apply_role", playerId: action.playerId, role: action.role });
+            cardsContainer.classList.add("hidden");
+          });
+          cardsContainer.appendChild(card);
+        });
+      }
+
+      if (actionGroups.apply_duty) {
+        actionGroups.apply_duty.forEach(action => {
+          const player = state.players.find(p => p.id === action.playerId);
+          const card = document.createElement("div");
+          card.className = "coach-card reason";
+          card.innerHTML = "<div style=\"flex:1;\"><p style=\"margin:0;font-size:13px;color:var(--text-primary);\">Change #" + action.playerId + " duty to " + action.duty + "</p><p style=\"margin:4px 0 0;font-size:12px;color:var(--text-secondary);\">" + (player ? player.pos : "?") + " position</p></div><button class=\"coach-card-btn\">Apply</button>";
+          card.querySelector(".coach-card-btn").addEventListener("click", () => {
+            applyCoachAction({ type: "apply_duty", playerId: action.playerId, duty: action.duty });
+            cardsContainer.classList.add("hidden");
+          });
+          cardsContainer.appendChild(card);
+        });
+      }
+
+      if (actionGroups.apply_instruction) {
+        actionGroups.apply_instruction.forEach(action => {
+          const keyLabel = { width: "Attacking Width", directness: "Passing Directness", tempo: "Tempo", engageLine: "Engagement Line", defLine: "Defensive Line", pressing: "Trigger Press", gkDist: "GK Distribution", mentality: "Mentality" }[action.key] || action.key;
+          const card = document.createElement("div");
+          card.className = "coach-card reason";
+          card.innerHTML = "<div style=\"flex:1;\"><p style=\"margin:0;font-size:13px;color:var(--text-primary);\">" + keyLabel + ": " + action.value + "</p><p style=\"margin:4px 0 0;font-size:12px;color:var(--text-secondary);\">Range: " + (INSTRUCTION_VALIDATION[action.key] ? INSTRUCTION_VALIDATION[action.key].min + "-" + INSTRUCTION_VALIDATION[action.key].max : "") + "</p></div><button class=\"coach-card-btn\">Apply</button>";
+          card.querySelector(".coach-card-btn").addEventListener("click", () => {
+            applyCoachAction({ type: "apply_instruction", key: action.key, value: action.value });
+            cardsContainer.classList.add("hidden");
+          });
+          cardsContainer.appendChild(card);
+        });
+      }
+
+      if (Object.keys(actionGroups).length > 1) {
+        const allCard = document.createElement("div");
+        allCard.className = "coach-card";
+        allCard.innerHTML = "<div style=\"flex:1;width:100%;background:var(--emerald);color:#06210f;padding:8px 10px;border-radius:6px 6px 0 0;\"><p style=\"margin:0;font-size:13px;font-weight:800;\">Apply All</p><p style=\"margin:2px 0 0;font-size:11px;opacity:0.85;\">Apply all changes (formation first, then style, roles, duties, instructions)</p></div><div style=\"width:100%;background:var(--bg-card);padding:8px 10px;border-radius:0 0 6px 6px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;\"><p style=\"margin:0;font-size:11.5px;color:var(--text-secondary);\">Order: Formation → Style → Roles → Duties → Instructions</p><div style=\"display:flex;gap:6px;\"><button class=\"coach-card-btn\" id=\"coachApplyAllBtn\">Confirm Apply All</button><button class=\"coach-card-btn secondary\" id=\"coachCancelAllBtn\">Cancel</button></div></div>";
+
+        cardsContainer.appendChild(allCard);
+
+        const applyAllBtn = allCard.querySelector("#coachApplyAllBtn");
+        applyAllBtn.addEventListener("click", () => {
+          coachApplyBatch(actionGroups);
+          cardsContainer.classList.add("hidden");
+        });
+
+        const cancelAllBtn = allCard.querySelector("#coachCancelAllBtn");
+        cancelAllBtn.addEventListener("click", () => {
+          cardsContainer.classList.add("hidden");
+        });
+      }
+
+      setTimeout(() => {
+        cardsContainer.scrollTop = cardsContainer.scrollHeight - cardsContainer.clientHeight;
+      }, 100);
+    }
+
+    function handleCoachUndo() {
+      undoCoachApply();
+      const cardsContainer = $("coachCardsContainer");
+      if (cardsContainer && !cardsContainer.classList.contains("hidden")) {
+        cardsContainer.classList.add("hidden");
+      }
+    }
+
+    function bindCoachEvents() {
+      const coachPanel = $("coachPanel");
+      const coachOpenBtn = $("coachOpenBtn");
+
+      const setCoachOpen = (open) => {
+        if (!coachPanel) return;
+        coachPanel.classList.toggle("is-open", open);
+        coachPanel.setAttribute("aria-hidden", String(!open));
+        if (coachOpenBtn) {
+          coachOpenBtn.classList.toggle("active-compare", open);
+          coachOpenBtn.setAttribute("aria-expanded", String(open));
+        }
+        if (open) {
+          setTimeout(() => $("coachInput")?.focus(), 180);
+        }
+      };
+
+      if (coachOpenBtn) {
+        coachOpenBtn.setAttribute("aria-expanded", "false");
+        coachOpenBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setCoachOpen(!coachPanel?.classList.contains("is-open"));
+        });
+      }
+
+      const providerSelect = $("coachProviderSelect");
+      if (providerSelect) {
+        try {
+          const saved = localStorage.getItem("touchline.coachProvider");
+          if (saved && ["auto", "gemini", "groq", "nvidia"].includes(saved)) {
+            providerSelect.value = saved;
+          }
+        } catch (_) {}
+        providerSelect.addEventListener("change", () => {
+          try { localStorage.setItem("touchline.coachProvider", providerSelect.value); } catch (_) {}
+        });
+      }
+
+      const coachClose = $("coachCloseBtn");
+      if (coachClose) {
+        coachClose.addEventListener("click", () => setCoachOpen(false));
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && coachPanel?.classList.contains("is-open")) {
+          setCoachOpen(false);
+        }
+      });
+
+      const coachSend = $("coachSendBtn");
+      if (coachSend) {
+        coachSend.addEventListener("click", () => {
+          const input = $("coachInput");
+          const question = input.value.trim();
+          if (question) {
+            coach_sendToCoach(question);
+            input.value = "";
+          }
+        });
+      }
+
+      const coachInput = $("coachInput");
+      if (coachInput) {
+        coachInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            coachSend.dispatchEvent(new MouseEvent("click"));
+          }
+        });
+      }
+
+      document.addEventListener("click", (e) => {
+        const cardsContainer = $("coachCardsContainer");
+        if (cardsContainer && !cardsContainer.classList.contains("hidden") && !e.target.closest("#coachPanel") && !e.target.closest("#coachOpenBtn")) {
+          cardsContainer.classList.add("hidden");
+        }
+      });
+    }
+
+    bindCoachEvents();
+  })();
+
   // Boot
   initSelectors();
   renderGameStates();
